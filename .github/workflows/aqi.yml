@@ -1,0 +1,51 @@
+name: AQI 每小時蒐集
+
+on:
+  schedule:
+    # GitHub 的 cron 用 UTC 時間；這裡是「每小時第 25 分」執行
+    # （環境部通常整點過後才發布上一小時資料，避開整點也比較不會塞車）
+    - cron: "25 * * * *"
+  workflow_dispatch:   # 允許在 Actions 頁面手動按「Run workflow」
+
+permissions:
+  contents: write      # 需要把 CSV commit 回 repo
+
+concurrency:
+  group: aqi-collect   # 同一時間只跑一個，避免兩次同時 push 互相衝突
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Taipei  # 讓程式印出的時間是台灣時間
+    steps:
+      - name: 取出程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓取 AQI 資料
+        env:
+          MOENV_API_KEY: ${{ secrets.MOENV_API_KEY }}
+        # --monthly：歷史資料按月份分檔（單一檔案一年約 100 MB，會超過 GitHub 單檔上限）
+        run: python aqi_collect.py --out data --monthly
+        # 想只抓特定縣市，改成例如：
+        # run: python aqi_collect.py --out data --monthly --county 臺北市 新北市
+
+      - name: 有新資料就 commit 回 repo
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --staged --quiet; then
+            echo "資料沒有變化（環境部可能還沒發布新一小時的資料），略過 commit。"
+            exit 0
+          fi
+          git commit -m "AQI 資料更新 $(date '+%Y-%m-%d %H:%M')"
+          git pull --rebase
+          git push
