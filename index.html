@@ -38,7 +38,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 #loading{height:100%;display:grid;place-items:center;color:var(--text-secondary)}
 
 /* ---------- 全視窗版面 ---------- */
-.app{position:relative;overflow:hidden;height:100vh;height:100dvh;display:grid;
+.app{position:relative;overflow:hidden;overflow:clip;height:100vh;height:100dvh;display:grid;
   grid-template-columns:var(--lw) minmax(0,1fr) var(--rw);grid-template-rows:auto minmax(0,1fr) auto;
   grid-template-areas:"top top top" "left map right" "tab tab tab";transition:grid-template-columns .25s ease}
 .app[hidden]{display:none}
@@ -77,6 +77,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 #timeLabel{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .leaflet-container{font:inherit}
 .wind-arrow{pointer-events:none}
+#map path.leaflet-interactive{transition:fill .25s linear} /* 播放時測站顏色漸變 */
+@media (prefers-reduced-motion: reduce){#map path.leaflet-interactive{transition:none}}
 
 .legend{display:grid;gap:4px;font-size:12px;color:var(--text-secondary)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(0,0,0,.25)}
@@ -103,11 +105,11 @@ details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text-s
 details[open] summary{margin-bottom:8px}
 
 /* 全台分析抽屜：從底部拉出，2×3 網格一次看完 */
-.drawer-tab{grid-area:tab;border:0;border-top:1px solid var(--border);border-radius:0;background:var(--surface-1);padding:8px 14px;text-align:left;font-weight:600;font-size:13px}
-.drawer-tab:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface-1))}
+.drawer-tab{grid-area:tab;border:0;border-radius:0;background:var(--accent);color:#fff;padding:9px 14px;text-align:left;font-weight:600;font-size:13px}
+.drawer-tab:hover{background:color-mix(in srgb,var(--accent) 85%,#000)}
 .drawer{grid-area:2/1/4/4;z-index:1200;background:var(--bg);display:flex;flex-direction:column;min-height:0;
-  transform:translateY(100%);visibility:hidden;transition:transform .28s ease,visibility 0s linear .28s}
-.drawer.open{transform:none;visibility:visible;transition:transform .28s ease}
+  transform:translateY(100%);visibility:hidden;transition:transform .38s cubic-bezier(.22,.61,.36,1),visibility 0s linear .38s}
+.drawer.open{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.22,.61,.36,1)}
 .drawer-head{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--surface-1);border-bottom:1px solid var(--border)}
 .drawer-head h2{font-size:15px;margin:0;white-space:nowrap;font-family:var(--font-head)}
 .drawer-head p{margin:0;flex:1;min-width:0}
@@ -168,7 +170,7 @@ details[open] summary{margin-bottom:8px}
     <div id="map" aria-label="全台測站地圖"></div>
     <div class="timebar">
       <button id="play" class="primary">▶ 播放</button>
-      <input type="range" id="slider" min="0" max="0" value="0" aria-label="時間">
+      <input type="range" id="slider" min="0" max="0" value="0" step="any" aria-label="時間">
       <span id="timeLabel"></span>
     </div>
   </main>
@@ -665,8 +667,9 @@ function setDrawer(open){
   document.getElementById('drawer').classList.toggle('open', open);
   document.getElementById('drawer').setAttribute('aria-hidden', !open);
   document.getElementById('openDrawer').setAttribute('aria-expanded', open);
-  if (open) { requestAnimationFrame(() => { renderNational(); renderStatic(); showPage(page); }); document.getElementById('closeDrawer').focus(); }
-  else document.getElementById('openDrawer').focus();
+  if (open) { requestAnimationFrame(() => { renderNational(); renderStatic(); showPage(page); }); document.getElementById('closeDrawer').focus({preventScroll:true}); }
+  else document.getElementById('openDrawer').focus({preventScroll:true});
+  document.getElementById('app').scrollTop = 0;
 }
 let timer = null;
 function bind(){
@@ -681,7 +684,8 @@ function bind(){
   document.getElementById('mapKey').onchange = e => { S.mapKey = e.target.value; renderLegend(); renderMap(); renderRoses(S.bySite.get(S.site) || []); renderNational(); };
   fillMapKey();
   document.getElementById('windToggle').onchange = renderMap;
-  document.getElementById('slider').oninput = e => { S.idx = +e.target.value; renderMap(); };
+  document.getElementById('slider').oninput = e => { const i = Math.round(+e.target.value); if (i !== S.idx) { S.idx = i; renderMap(); } };
+  document.getElementById('slider').onchange = e => { e.target.value = S.idx; };
   document.getElementById('range').onchange = e => { stop(); S.range = +e.target.value; renderAll(); };
   document.getElementById('toggleLeft').onclick = () => togglePanel('left');
   document.getElementById('toggleRight').onclick = () => togglePanel('right');
@@ -693,13 +697,24 @@ function bind(){
   document.getElementById('play').onclick = () => timer ? stop() : start();
   window.addEventListener('resize', () => { alignRight(); Object.values(charts).forEach(c => c.resize()); });
 }
+// 播放：不論時間範圍多長，從頭播到尾都是 10 秒，滑桿連續移動、地圖逐小時更新
+const PLAY_MS = 10000;
 function start(){
-  const sl = document.getElementById('slider');
-  if (S.idx >= S.hours.length - 1) S.idx = 0;
+  const sl = document.getElementById('slider'), last = S.hours.length - 1;
+  if (last < 1) return;
+  if (S.idx >= last) { S.idx = 0; renderMap(); }
+  const from = +sl.value >= last ? 0 : +sl.value, dur = PLAY_MS * (last - from) / last, t0 = performance.now();
   document.getElementById('play').textContent = '❚❚ 暫停';
-  timer = setInterval(() => { S.idx++; if (S.idx >= S.hours.length) { stop(); S.idx = S.hours.length - 1; } sl.value = S.idx; renderMap(); }, 500);
+  const frame = now => {
+    const p = Math.min(1, (now - t0) / dur), pos = from + p * (last - from);
+    sl.value = pos;
+    const idx = Math.round(pos);
+    if (idx !== S.idx) { S.idx = idx; renderMap(); }
+    if (p < 1) timer = requestAnimationFrame(frame); else stop();
+  };
+  timer = requestAnimationFrame(frame);
 }
-function stop(){ clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶ 播放'; }
+function stop(){ cancelAnimationFrame(timer); timer = null; document.getElementById('play').textContent = '▶ 播放'; }
 function renderAll(){
   applyRange(); renderKpis(); renderLegend(); renderMap();
   if (!S.site || !S.bySite.has(S.site)) {
