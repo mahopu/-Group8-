@@ -397,12 +397,13 @@ function renderKpis(){
 }
 
 /* ---------- 地圖 ---------- */
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+// 底圖：OpenStreetMap 標準圖磚（免金鑰，須標示出處）
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 let tiles, outline, tilesOk = false, fitMap = null;
 let map, markers = {}, arrows = L.layerGroup(), mapBins = {};
 function initMap(){
   map = L.map('map', {zoomSnap:0.25, preferCanvas:false}).setView([23.75, 120.95], 7);
-  tiles = L.tileLayer(TILE_URL, {attribution:'&copy; OpenStreetMap &copy; CARTO', maxZoom:12}).addTo(map);
+  tiles = L.tileLayer(TILE_URL, {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom:18}).addTo(map);
   // 內嵌的台灣縣市界線：底圖載入不了時（例如離線、預覽視窗）仍能看到台灣輪廓
   const ol = document.getElementById('tw-outline');
   if (ol) {
