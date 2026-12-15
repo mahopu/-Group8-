@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>臺灣空氣品質逐時觀測｜Group 8</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f6f4; --surface-1:#ffffff; --border:#e3e3df;
+  --text-primary:#191919; --text-secondary:#666666; --grid:#ececec;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
+  --mid:#efefef;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --bg:#121212; --surface-1:#191919; --border:#2e2e2e;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --grid:#2a2a2a;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
+    --mid:#383838;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);font:15px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 20px 60px}
+header h1{font-size:26px;margin:0 0 4px}
+header p{margin:0;color:var(--text-secondary)}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0 20px}
+.toolbar label{color:var(--text-secondary);font-size:14px}
+select,button{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);color:var(--text-primary);cursor:pointer}
+button.primary{background:var(--s1);border-color:var(--s1);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.kpi .k{font-size:13px;color:var(--text-secondary)}
+.kpi .v{font-size:30px;font-weight:650;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:13px;color:var(--text-secondary)}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+.card h3{margin:0 0 2px;font-size:16px}
+.card .sub{margin:0 0 10px;font-size:13px;color:var(--text-secondary)}
+h2{font-size:20px;margin:32px 0 4px}
+.lead{margin:0 0 14px;color:var(--text-secondary);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+@media (max-width:860px){.mapgrid{grid-template-columns:1fr}}
+#map{height:560px;border-radius:8px;background:var(--mid)}
+.chart{height:280px;width:100%}
+.chart.tall{height:360px}
+.timebar{display:flex;gap:10px;align-items:center;margin:10px 0 6px}
+.timebar input{flex:1}
+#timeLabel{font-variant-numeric:tabular-nums;font-weight:600;min-width:120px;text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--text-secondary);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid rgba(0,0,0,.25)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border)}
+th{color:var(--text-secondary);font-weight:500}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;color:#111;border:1px solid rgba(0,0,0,.2)}
+#stationHead h3{font-size:20px;margin:0}
+.muted{color:var(--text-secondary)}
+.note{font-size:13px;color:var(--text-secondary);margin-top:8px}
+#loading{padding:60px 0;text-align:center;color:var(--text-secondary)}
+.wind-arrow{pointer-events:none}
+.leaflet-container{font:inherit}
+footer{margin-top:40px;font-size:13px;color:var(--text-secondary)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>臺灣空氣品質逐時觀測</h1>
+    <p>資料來源：環境部 開放資料平台（AQX_P_432、AQX_P_07），由 GitHub Actions 每小時自動蒐集　<span id="dataInfo"></span></p>
+  </header>
+
+  <div class="toolbar">
+    <label for="range">時間範圍</label>
+    <select id="range">
+      <option value="24">最近 24 小時</option>
+      <option value="72">最近 3 天</option>
+      <option value="168" selected>最近 7 天</option>
+      <option value="720">最近 30 天</option>
+      <option value="0">全部資料</option>
+    </select>
+  </div>
+
+  <div id="loading">資料載入中…</div>
+  <div id="app" hidden>
+    <div class="kpis" id="kpis"></div>
+
+    <h2>一、全台測站地圖</h2>
+    <p class="lead">拖動時間軸或按「播放」，看污染在一段時間內怎麼變化、往哪裡移動。點選測站可以在右側和下方查看該站的詳細資料。</p>
+    <div class="mapgrid">
+      <div class="card">
+        <div class="toolbar" style="margin:0 0 6px">
+          <label for="mapMetric">地圖指標</label><select id="mapMetric"></select>
+          <label><input type="checkbox" id="windToggle"> 顯示風向箭頭</label>
+        </div>
+        <div id="map"></div>
+        <div class="timebar">
+          <button id="play" class="primary">▶ 播放</button>
+          <input type="range" id="slider" min="0" max="0" value="0" aria-label="時間">
+          <span id="timeLabel"></span>
+        </div>
+        <div class="legend" id="mapLegend"></div>
+      </div>
+      <div class="card" id="stationCard">
+        <div id="stationHead"></div>
+        <p class="sub" id="stationTime"></p>
+        <table id="stationTable"></table>
+        <p class="note">「移動平均」「8 小時」是 AQI 實際計算用的數值，所以和即時濃度不同。</p>
+      </div>
+    </div>
+
+    <h2 id="stationTitle">二、測站逐時變化</h2>
+    <p class="lead">依照所選時間範圍，呈現這個測站所有觀測項目的逐時變化。</p>
+    <div class="grid2">
+      <div class="card"><h3>AQI 逐時變化</h3><p class="sub">背景色帶為 AQI 等級</p><div class="chart" id="cAqi"></div></div>
+      <div class="card"><h3>細懸浮微粒 PM2.5</h3><p class="sub">即時濃度與移動平均（μg/m³）</p><div class="chart" id="cPm25"></div></div>
+      <div class="card"><h3>懸浮微粒 PM10</h3><p class="sub">即時濃度與移動平均（μg/m³）</p><div class="chart" id="cPm10"></div></div>
+      <div class="card"><h3>臭氧 O₃</h3><p class="sub">即時濃度與 8 小時平均（ppb）</p><div class="chart" id="cO3"></div></div>
+      <div class="card"><h3>氮氧化物 NO、NO₂、NOₓ</h3><p class="sub">NOₓ 約等於 NO + NO₂（ppb），交通排放的指標</p><div class="chart" id="cNox"></div></div>
+      <div class="card"><h3>一氧化碳 CO</h3><p class="sub">即時濃度與 8 小時平均（ppm）</p><div class="chart" id="cCo"></div></div>
+      <div class="card"><h3>二氧化硫 SO₂</h3><p class="sub">即時濃度與移動平均（ppb），工業燃燒的指標</p><div class="chart" id="cSo2"></div></div>
+      <div class="card"><h3>風速</h3><p class="sub">m/s</p><div class="chart" id="cWind"></div></div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="card"><h3>風花圖</h3><p class="sub">各風向（風的來向）出現的時數，依風速分層</p><div class="chart tall" id="cRose"></div></div>
+      <div class="card"><h3>污染玫瑰圖</h3>
+        <p class="sub">風從各方向吹來時的平均濃度：哪個方向的風帶來較多污染？
+          <select id="roseMetric" style="margin-left:6px"></select></p>
+        <div class="chart tall" id="cPRose"></div></div>
+    </div>
+
+    <h2>三、全台整體樣態</h2>
+    <div class="toolbar" style="margin:6px 0 14px">
+      <label for="natMetric">分析指標</label><select id="natMetric"></select>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>一天 24 小時的變化</h3><p class="sub" id="diurnalSub">各類測站在每個整點的平均值</p><div class="chart tall" id="cDiurnal"></div></div>
+      <div class="card"><h3>日期 × 小時 熱度圖</h3><p class="sub">全台平均，顏色越深數值越高</p><div class="chart tall" id="cHeat"></div></div>
+      <div class="card"><h3>縣市排名</h3><p class="sub">所選時間範圍內的平均值</p><div class="chart tall" id="cCounty"></div></div>
+      <div class="card"><h3>各縣市 AQI 等級時數比例</h3><p class="sub">每個縣市所有測站×小時中，各 AQI 等級所占比例</p><div class="chart tall" id="cStatus"></div></div>
+      <div class="card"><h3>主要污染物</h3><p class="sub">AQI &gt; 50 時，由哪一種污染物決定 AQI（測站×小時數）</p><div class="chart tall" id="cPollutant"></div></div>
+      <div class="card"><h3>污染物之間的相關性</h3><p class="sub">全台逐時資料的皮爾森相關係數：紅色為同步升降，藍色為此消彼長</p><div class="chart tall" id="cCorr"></div></div>
+    </div>
+
+    <h2>四、欄位說明</h2>
+    <div class="card"><table id="fieldTable"></table>
+      <p class="note">AQI ≤ 50 時沒有「主要污染物」，所以該欄常為空白。儀器異常或未檢出的數值在蒐集時已清為空值，圖表中會顯示為斷點。</p>
+    </div>
+    <footer>Group 8 期末報告　｜　頁面每次開啟時讀取 GitHub 上的最新資料</footer>
+  </div>
+</div>
+
+<script>
+/* ---------- 設定 ---------- */
+const RAW_BASE = 'https://raw.githubusercontent.com/mahopu/-Group8-/main/data/';
+const FIRST_MONTH = '2026-12';
+
+const M = {
+  'aqi':        {label:'AQI 空氣品質指標', short:'AQI', unit:''},
+  'pm2.5':      {label:'PM2.5 細懸浮微粒', short:'PM2.5', unit:'μg/m³'},
+  'pm2.5_avg':  {label:'PM2.5 移動平均', short:'PM2.5 平均', unit:'μg/m³'},
+  'pm10':       {label:'PM10 懸浮微粒', short:'PM10', unit:'μg/m³'},
+  'pm10_avg':   {label:'PM10 移動平均', short:'PM10 平均', unit:'μg/m³'},
+  'o3':         {label:'O₃ 臭氧', short:'O₃', unit:'ppb'},
+  'o3_8hr':     {label:'O₃ 8 小時平均', short:'O₃ 8hr', unit:'ppb'},
+  'co':         {label:'CO 一氧化碳', short:'CO', unit:'ppm'},
+  'co_8hr':     {label:'CO 8 小時平均', short:'CO 8hr', unit:'ppm'},
+  'so2':        {label:'SO₂ 二氧化硫', short:'SO₂', unit:'ppb'},
+  'so2_avg':    {label:'SO₂ 移動平均', short:'SO₂ 平均', unit:'ppb'},
+  'no2':        {label:'NO₂ 二氧化氮', short:'NO₂', unit:'ppb'},
+  'nox':        {label:'NOₓ 氮氧化物', short:'NOₓ', unit:'ppb'},
+  'no':         {label:'NO 一氧化氮', short:'NO', unit:'ppb'},
+  'wind_speed': {label:'風速', short:'風速', unit:'m/s'},
+  'wind_direc': {label:'風向（來向）', short:'風向', unit:'度'},
+};
+const NUMS = Object.keys(M);
+const MAP_METRICS = NUMS.filter(k => k !== 'wind_direc');
+const CORR_KEYS = ['pm2.5','pm10','o3','co','so2','no2','no','nox','wind_speed'];
+
+const LEVELS = [
+  {max:50,  name:'良好',             color:'#00e400'},
+  {max:100, name:'普通',             color:'#ffff00'},
+  {max:150, name:'對敏感族群不健康', color:'#ff7e00'},
+  {max:200, name:'對所有族群不健康', color:'#ff0000'},
+  {max:300, name:'非常不健康',       color:'#8f3f97'},
+  {max:500, name:'危害',             color:'#7e0023'},
+];
+const levelOf = v => LEVELS.find(l => v <= l.max) || LEVELS[LEVELS.length-1];
+const BLUES = ['#cce3fd','#9dc8f7','#6aabf1','#338ced','#2370cd','#1757ac','#0e3d7e'];
+const DIRS = ['北','北北東','東北','東北東','東','東南東','東南','南南東','南','南南西','西南','西南西','西','西北西','西北','北北西'];
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const SERIES = () => [1,2,3,4,5,6,7,8].map(i => css('--s'+i));
+
+/* ---------- 時間工具（一律以臺灣時間處理，不受瀏覽器時區影響） ---------- */
+function parseTime(s){
+  const m = /(\d{4})\D(\d{1,2})\D(\d{1,2})\D+(\d{1,2})/.exec(s || '');
+  return m ? Date.UTC(+m[1], +m[2]-1, +m[3], +m[4] - 8) : NaN;
+}
+function tw(ms){ const d = new Date(ms + 8*3600e3); return {y:d.getUTCFullYear(), mo:d.getUTCMonth()+1, d:d.getUTCDate(), h:d.getUTCHours(), wd:d.getUTCDay()}; }
+const p2 = n => String(n).padStart(2,'0');
+const fmtHour = ms => { const t = tw(ms); return `${t.mo}/${t.d} ${p2(t.h)}:00`; };
+const fmtFull = ms => { const t = tw(ms); return `${t.y}/${p2(t.mo)}/${p2(t.d)} ${p2(t.h)}:00`; };
+const fmtDay  = ms => { const t = tw(ms); return `${t.mo}/${t.d}`; };
+
+/* ---------- 讀取資料 ---------- */
+function parseCsv(url){
+  return new Promise(res => {
+    Papa.parse(url, {download:true, header:true, skipEmptyLines:true,
+      transformHeader: h => h.replace(/^﻿/,'').trim(),
+      complete: r => res(r.data || []), error: () => res([])});
+  });
+}
+function monthList(){
+  const out = []; let [y,m] = FIRST_MONTH.split('-').map(Number);
+  const now = tw(Date.now());
+  while (y < now.y || (y === now.y && m <= now.mo)) { out.push(`${y}-${p2(m)}`); m++; if (m > 12) { m = 1; y++; } }
+  return out;
+}
+async function pickBase(){
+  try { const r = await fetch('data/stations.csv', {method:'GET', cache:'no-store'}); if (r.ok) return 'data/'; } catch(e) {}
+  return RAW_BASE;
+}
+
+let ALL = [], STATIONS = {}, HOURS_ALL = [];
+const S = {range:168, hours:[], rows:[], byHour:new Map(), bySite:new Map(), idx:0, site:null, mapMetric:'aqi', natMetric:'aqi', roseMetric:'pm2.5'};
+
+async function load(){
+  const base = await pickBase();
+  const [st, ...months] = await Promise.all([parseCsv(base + 'stations.csv'), ...monthList().map(m => parseCsv(`${base}history/aqi_history_${m}.csv`))]);
+  st.forEach(s => { STATIONS[s.siteid] = s; });
+  const seen = new Set();
+  months.flat().forEach(r => {
+    const t = parseTime(r.publishtime); if (isNaN(t)) return;
+    const key = (r.siteid || r.sitename) + '|' + t; if (seen.has(key)) return; seen.add(key);
+    const o = {siteid:r.siteid, sitename:r.sitename, county:(r.county||'').replace('台','臺'), t, pollutant:r.pollutant||'', status:r.status||'',
+               lon:+r.longitude, lat:+r.latitude, sitetype:(STATIONS[r.siteid]||{}).sitetype || '其它站'};
+    NUMS.forEach(k => { const v = r[k]; o[k] = (v === '' || v == null || isNaN(+v)) ? null : +v; });
+    ALL.push(o);
+  });
+  ALL.sort((a,b) => a.t - b.t);
+  HOURS_ALL = [...new Set(ALL.map(r => r.t))].sort((a,b) => a-b);
+}
+
+/* ---------- 範圍篩選 ---------- */
+function applyRange(){
+  const last = HOURS_ALL[HOURS_ALL.length-1];
+  const from = S.range ? last - (S.range-1)*3600e3 : HOURS_ALL[0];
+  S.hours = []; for (let t = from; t <= last; t += 3600e3) S.hours.push(t);
+  S.rows = ALL.filter(r => r.t >= from);
+  S.byHour = new Map(); S.bySite = new Map();
+  S.rows.forEach(r => {
+    (S.byHour.get(r.t) || S.byHour.set(r.t, []).get(r.t)).push(r);
+    (S.bySite.get(r.siteid) || S.bySite.set(r.siteid, []).get(r.siteid)).push(r);
+  });
+  S.idx = S.hours.length - 1;
+  const sl = document.getElementById('slider'); sl.max = S.hours.length - 1; sl.value = S.idx;
+}
+
+/* ---------- 共用 ---------- */
+const mean = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((s,x) => s+x, 0) / v.length : null; };
+const r1 = v => v == null ? null : Math.round(v*10)/10;
+const fmtV = (v,k) => v == null ? '—' : (k==='co'||k==='co_8hr' ? v.toFixed(2) : (Number.isInteger(v) ? v : v.toFixed(1)));
+const charts = {};
+function chart(id){ if (!charts[id]) charts[id] = echarts.init(document.getElementById(id), null, {renderer:'svg'}); return charts[id]; }
+function baseOpt(){
+  const tp = css('--text-primary'), ts = css('--text-secondary'), g = css('--grid');
+  return {
+    textStyle:{fontFamily:'inherit', color:tp},
+    grid:{left:48, right:16, top:30, bottom:36, containLabel:false},
+    tooltip:{trigger:'axis', confine:true, backgroundColor:css('--surface-1'), borderColor:css('--border'), textStyle:{color:tp, fontSize:12}, valueFormatter:v => v==null?'—':v},
+    legend:{top:0, left:44, textStyle:{color:ts, fontSize:12}, itemWidth:14, itemHeight:8, icon:'roundRect'},
+    xAxis:{type:'category', axisLine:{lineStyle:{color:g}}, axisTick:{show:false}, axisLabel:{color:ts, fontSize:11, hideOverlap:true}},
+    yAxis:{type:'value', splitLine:{lineStyle:{color:g}}, axisLabel:{color:ts, fontSize:11}, nameTextStyle:{color:ts, fontSize:11}},
+  };
+}
+function lineSeries(name, data, color, extra){ return Object.assign({name, type:'line', data, showSymbol:false, symbolSize:8, connectNulls:false, lineStyle:{width:2, color}, itemStyle:{color}, emphasis:{focus:'series'}}, extra||{}); }
+
+/* ---------- KPI ---------- */
+function renderKpis(){
+  const t = S.hours[S.hours.length-1];
+  const rows = S.byHour.get(t) || [];
+  const avg = mean(rows.map(r => r.aqi));
+  const valid = rows.filter(r => r.aqi != null).sort((a,b) => b.aqi - a.aqi);
+  const worst = valid[0], best = valid[valid.length-1];
+  const good = rows.filter(r => r.aqi != null && r.aqi <= 50).length;
+  const el = document.getElementById('kpis'); el.innerHTML = '';
+  const add = (k, v, s, badge) => {
+    const d = document.createElement('div'); d.className = 'kpi';
+    const a = document.createElement('div'); a.className = 'k'; a.textContent = k;
+    const b = document.createElement('div'); b.className = 'v'; b.textContent = v;
+    const c = document.createElement('div'); c.className = 's'; c.textContent = s;
+    if (badge) { const sp = document.createElement('span'); sp.className = 'badge'; sp.style.background = badge.color; sp.textContent = badge.name; sp.style.marginLeft = '6px'; c.appendChild(sp); }
+    d.append(a,b,c); el.appendChild(d);
+  };
+  add('全台平均 AQI', avg == null ? '—' : Math.round(avg), `最新一小時 ${fmtFull(t)}`, avg == null ? null : levelOf(avg));
+  add('「良好」測站', `${good} / ${valid.length}`, '最新一小時 AQI ≤ 50 的測站數');
+  if (worst) add('AQI 最高測站', `${worst.sitename} ${worst.aqi}`, `${worst.county}${worst.pollutant ? '｜主要污染物：' + worst.pollutant : ''}`, levelOf(worst.aqi));
+  if (best) add('AQI 最低測站', `${best.sitename} ${best.aqi}`, best.county, levelOf(best.aqi));
+  document.getElementById('dataInfo').textContent = `｜資料期間 ${fmtFull(HOURS_ALL[0])} – ${fmtFull(HOURS_ALL[HOURS_ALL.length-1])}，${HOURS_ALL.length} 個小時、${new Set(ALL.map(r=>r.siteid)).size} 個測站`;
+}
+
+/* ---------- 地圖 ---------- */
+let map, markers = {}, arrows = L.layerGroup(), mapBins = {};
+function initMap(){
+  map = L.map('map', {zoomSnap:0.25, preferCanvas:false}).setView([23.75, 120.95], 7.25);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {attribution:'&copy; OpenStreetMap &copy; CARTO', maxZoom:12}).addTo(map);
+  arrows.addTo(map);
+  // 計算各指標的分級（以全部資料的分位數，讓播放時顏色可比較）
+  MAP_METRICS.forEach(k => {
+    if (k === 'aqi') return;
+    const v = ALL.map(r => r[k]).filter(x => x != null).sort((a,b) => a-b);
+    const q = p => v[Math.min(v.length-1, Math.floor(p * v.length))];
+    mapBins[k] = [1,2,3,4,5,6].map(i => q(i/7));
+  });
+}
+function colorFor(k, v){
+  if (v == null) return '#bdbdbd';
+  if (k === 'aqi') return levelOf(v).color;
+  const b = mapBins[k]; let i = 0; while (i < b.length && v > b[i]) i++; return BLUES[i];
+}
+function renderLegend(){
+  const el = document.getElementById('mapLegend'); el.innerHTML = '';
+  const item = (c, t) => { const s = document.createElement('span'); const i = document.createElement('i'); i.style.background = c; s.append(i, document.createTextNode(t)); el.appendChild(s); };
+  const k = S.mapMetric;
+  if (k === 'aqi') LEVELS.forEach((l, i) => item(l.color, `${i ? LEVELS[i-1].max+1 : 0}–${l.max} ${l.name}`));
+  else { const b = mapBins[k]; BLUES.forEach((c, i) => item(c, i === 0 ? `≤ ${fmtV(b[0],k)}` : i === BLUES.length-1 ? `> ${fmtV(b[i-1],k)}` : `${fmtV(b[i-1],k)}–${fmtV(b[i],k)}`)); item('#bdbdbd','無資料'); el.appendChild(document.createTextNode(`（單位 ${M[k].unit}，依全期資料分 7 級）`)); }
+}
+function renderMap(){
+  const t = S.hours[S.idx]; const rows = S.byHour.get(t) || [];
+  document.getElementById('timeLabel').textContent = fmtFull(t);
+  const k = S.mapMetric; const present = new Set();
+  rows.forEach(r => {
+    if (!r.lat || !r.lon) return; present.add(r.siteid);
+    let m = markers[r.siteid];
+    if (!m) {
+      m = L.circleMarker([r.lat, r.lon], {radius:8, weight:1, color:'#333', fillOpacity:.9}).addTo(map);
+      m.on('click', () => selectSite(r.siteid));
+      markers[r.siteid] = m;
+    }
+    const sel = r.siteid === S.site;
+    m.setStyle({fillColor:colorFor(k, r[k]), radius: sel ? 11 : 8, weight: sel ? 3 : 1, color: sel ? css('--text-primary') : '#333'});
+    m.bindTooltip(`<b>${r.sitename}</b>（${r.county}）<br>${M[k].short}：${fmtV(r[k],k)} ${M[k].unit}<br>AQI ${fmtV(r.aqi)}｜${r.status || '—'}`, {direction:'top'});
+  });
+  Object.keys(markers).forEach(id => { if (!present.has(id)) markers[id].setStyle({fillColor:'#bdbdbd'}); });
+  arrows.clearLayers();
+  if (document.getElementById('windToggle').checked) {
+    rows.forEach(r => {
+      if (r.wind_direc == null || r.wind_speed == null || !r.lat) return;
+      const len = 10 + Math.min(r.wind_speed, 8) * 4, rot = (r.wind_direc + 180) % 360;
+      const svg = `<svg width="60" height="60" viewBox="-30 -30 60 60" style="transform:rotate(${rot}deg)"><line x1="0" y1="${len/2}" x2="0" y2="${-len/2}" stroke="#222" stroke-width="2"/><path d="M0 ${-len/2-5} L-4 ${-len/2+2} L4 ${-len/2+2}Z" fill="#222"/></svg>`;
+      L.marker([r.lat, r.lon], {icon:L.divIcon({className:'wind-arrow', html:svg, iconSize:[60,60], iconAnchor:[30,30]}), interactive:false}).addTo(arrows);
+    });
+  }
+}
+
+/* ---------- 測站面板 ---------- */
+function selectSite(id){ S.site = id; renderMap(); renderStation(); }
+function renderStation(){
+  const rows = S.bySite.get(S.site) || [];
+  const st = STATIONS[S.site] || {};
+  const last = rows[rows.length-1] || {};
+  const head = document.getElementById('stationHead'); head.innerHTML = '';
+  const h = document.createElement('h3'); h.textContent = `${last.sitename || st.sitename || ''} 測站`;
+  if (last.aqi != null) { const b = document.createElement('span'); b.className = 'badge'; b.style.cssText = `background:${levelOf(last.aqi).color};margin-left:8px;vertical-align:3px`; b.textContent = `AQI ${last.aqi} ${levelOf(last.aqi).name}`; h.appendChild(b); }
+  const p = document.createElement('div'); p.className = 'muted'; p.style.fontSize = '13px';
+  p.textContent = [st.county || last.county, st.township, st.sitetype, st.areaname].filter(Boolean).join('｜');
+  head.append(h, p);
+  document.getElementById('stationTime').textContent = last.t ? `最新資料 ${fmtFull(last.t)}${last.pollutant ? '｜主要污染物：' + last.pollutant : ''}` : '此範圍內沒有資料';
+  document.getElementById('stationTitle').textContent = `二、${last.sitename || ''}測站 逐時變化`;
+  // 欄位表：即時值、範圍內平均、最大
+  const tb = document.getElementById('stationTable'); tb.innerHTML = '';
+  const tr0 = tb.insertRow(); ['項目','最新','範圍平均','範圍最大','單位'].forEach(t => { const th = document.createElement('th'); th.textContent = t; if (t!=='項目' && t!=='單位') th.style.textAlign='right'; tr0.appendChild(th); });
+  NUMS.forEach(k => {
+    const vals = rows.map(r => r[k]).filter(v => v != null);
+    const tr = tb.insertRow();
+    const c = (t, num) => { const td = tr.insertCell(); td.textContent = t; if (num) td.className = 'num'; };
+    c(M[k].label); c(fmtV(last[k], k), 1);
+    c(k === 'wind_direc' ? '—' : fmtV(r1(mean(vals)), k), 1);
+    c(k === 'wind_direc' ? '—' : (vals.length ? fmtV(Math.max(...vals), k) : '—'), 1); c(M[k].unit);
+  });
+  renderStationCharts(rows);
+}
+function seriesOf(rows, k){ const m = new Map(rows.map(r => [r.t, r[k]])); return S.hours.map(t => m.has(t) ? m.get(t) : null); }
+function renderStationCharts(rows){
+  const X = S.hours.map(fmtHour), C = SERIES();
+  const mk = (id, defs, unit, extra) => {
+    const o = baseOpt(); o.xAxis.data = X;
+    o.series = defs.map(([k, name, ci, ex]) => lineSeries(name, seriesOf(rows, k), C[ci], ex));
+    if (defs.length < 2) o.legend.show = false;
+    chart(id).setOption(Object.assign(o, extra || {}), true);
+  };
+  const bands = LEVELS.slice(0,4).map((l,i) => [{yAxis: i ? LEVELS[i-1].max : 0, itemStyle:{color:l.color, opacity:.14}}, {yAxis:l.max}]);
+  mk('cAqi', [['aqi','AQI',0,{markArea:{silent:true, data:bands}}]], '');
+  mk('cPm25', [['pm2.5','即時',0],['pm2.5_avg','移動平均',1]], 'μg/m³');
+  mk('cPm10', [['pm10','即時',0],['pm10_avg','移動平均',1]], 'μg/m³');
+  mk('cO3',   [['o3','即時',0],['o3_8hr','8 小時平均',1]], 'ppb');
+  mk('cNox',  [['no','NO',0],['no2','NO₂',1],['nox','NOₓ',2]], 'ppb');
+  mk('cCo',   [['co','即時',0],['co_8hr','8 小時平均',1]], 'ppm');
+  mk('cSo2',  [['so2','即時',0],['so2_avg','移動平均',1]], 'ppb');
+  mk('cWind', [['wind_speed','風速',0]], 'm/s');
+  renderRoses(rows);
+}
+function dirIndex(deg){ return Math.round(((deg % 360) + 360) % 360 / 22.5) % 16; }
+function polarBase(){
+  const ts = css('--text-secondary'), g = css('--grid'), o = baseOpt();
+  delete o.grid; delete o.xAxis; delete o.yAxis;
+  o.polar = {radius:['6%','72%'], center:['50%','55%']};
+  o.angleAxis = {type:'category', data:DIRS, startAngle:90 + 11.25, axisLabel:{color:ts, fontSize:11, interval:1}, axisLine:{lineStyle:{color:g}}, axisTick:{show:false}};
+  o.radiusAxis = {axisLabel:{color:ts, fontSize:10}, splitLine:{lineStyle:{color:g}}, axisLine:{show:false}};
+  o.tooltip.trigger = 'item';
+  return o;
+}
+function renderRoses(rows){
+  const classes = [[0,1,'< 1 m/s'],[1,2,'1–2'],[2,4,'2–4'],[4,6,'4–6'],[6,99,'≥ 6']];
+  const cols = [BLUES[1], BLUES[2], BLUES[3], BLUES[5], BLUES[6]];
+  const cnt = classes.map(() => Array(16).fill(0));
+  rows.forEach(r => { if (r.wind_direc == null || r.wind_speed == null) return; const ci = classes.findIndex(c => r.wind_speed >= c[0] && r.wind_speed < c[1]); cnt[ci][dirIndex(r.wind_direc)]++; });
+  const o = polarBase(); o.radiusAxis.name = '時數';
+  o.series = classes.map((c,i) => ({type:'bar', coordinateSystem:'polar', stack:'w', name:c[2], data:cnt[i], itemStyle:{color:cols[i], borderColor:css('--surface-1'), borderWidth:1}}));
+  o.tooltip.formatter = p => `${p.name} 風｜${p.seriesName}：${p.value} 小時`;
+  o.legend.top = 0; o.legend.left = 0;
+  chart('cRose').setOption(o, true);
+  const k = S.roseMetric, sums = Array(16).fill(0), ns = Array(16).fill(0);
+  rows.forEach(r => { if (r.wind_direc == null || r[k] == null) return; const i = dirIndex(r.wind_direc); sums[i] += r[k]; ns[i]++; });
+  const p = polarBase(); p.legend.show = false;
+  p.series = [{type:'bar', coordinateSystem:'polar', name:M[k].short, data:sums.map((s,i) => ns[i] ? r1(s/ns[i]) : null), itemStyle:{color:css('--s2'), borderColor:css('--surface-1'), borderWidth:1}}];
+  p.tooltip.formatter = q => `${q.name} 風吹來時<br>平均 ${M[k].short}：${q.value ?? '—'} ${M[k].unit}（${ns[q.dataIndex]} 小時）`;
+  chart('cPRose').setOption(p, true);
+}
+
+/* ---------- 全台分析 ---------- */
+function renderNational(){
+  const k = S.natMetric, C = SERIES(), unit = M[k].unit;
+  // 1. 24 小時變化（依測站類型）
+  const types = ['一般站','交通站','工業站','背景站','公園站','其它站'].filter(ty => S.rows.some(r => r.sitetype === ty));
+  const o = baseOpt(); o.xAxis.data = [...Array(24).keys()].map(h => h + '時'); o.yAxis.name = unit;
+  o.series = types.map((ty, i) => {
+    const acc = Array.from({length:24}, () => []);
+    S.rows.forEach(r => { if (r.sitetype === ty && r[k] != null) acc[tw(r.t).h].push(r[k]); });
+    return lineSeries(ty, acc.map(a => r1(mean(a))), C[i], {showSymbol:false});
+  });
+  const allAcc = Array.from({length:24}, () => []); S.rows.forEach(r => { if (r[k] != null) allAcc[tw(r.t).h].push(r[k]); });
+  o.series.push(lineSeries('全台平均', allAcc.map(a => r1(mean(a))), css('--text-primary'), {lineStyle:{width:3, type:'dashed', color:css('--text-primary')}}));
+  o.legend.type = 'scroll'; o.grid.top = 40;
+  chart('cDiurnal').setOption(o, true);
+  // 2. 日期 × 小時熱度圖
+  const days = [...new Set(S.hours.map(fmtDay))];
+  const cells = []; let lo = Infinity, hi = -Infinity;
+  S.hours.forEach(t => { const v = r1(mean((S.byHour.get(t) || []).map(r => r[k]))); if (v == null) return; cells.push([tw(t).h, days.indexOf(fmtDay(t)), v]); lo = Math.min(lo, v); hi = Math.max(hi, v); });
+  const hO = baseOpt(); hO.tooltip = Object.assign(hO.tooltip, {trigger:'item', formatter:p => `${days[p.value[1]]} ${p.value[0]}時<br>全台平均 ${M[k].short}：${p.value[2]} ${unit}`});
+  hO.grid = {left:48, right:16, top:10, bottom:70};
+  hO.xAxis.data = [...Array(24).keys()].map(h => h + ''); hO.xAxis.name = '時';
+  hO.yAxis = {type:'category', data:days, axisLabel:{color:css('--text-secondary'), fontSize:11}, axisLine:{show:false}, axisTick:{show:false}, inverse:true};
+  hO.visualMap = {min:lo, max:hi, calculable:false, text:[`高 ${hi}`, `低 ${lo}`], orient:'horizontal', left:'center', bottom:4, itemHeight:160, itemWidth:10, inRange:{color:BLUES}, textStyle:{color:css('--text-secondary'), fontSize:11}, precision:1};
+  hO.legend.show = false;
+  hO.series = [{type:'heatmap', data:cells, itemStyle:{borderColor:css('--surface-1'), borderWidth:1}}];
+  chart('cHeat').setOption(hO, true);
+  // 3. 縣市排名
+  const byC = {}; S.rows.forEach(r => { if (r[k] != null) (byC[r.county] = byC[r.county] || []).push(r[k]); });
+  const ranked = Object.entries(byC).map(([c, a]) => [c, r1(mean(a))]).sort((a,b) => a[1] - b[1]);
+  const cO = baseOpt(); cO.grid = {left:64, right:40, top:10, bottom:24}; cO.legend.show = false;
+  cO.tooltip.axisPointer = {type:'shadow'};
+  cO.xAxis = {type:'value', splitLine:{lineStyle:{color:css('--grid')}}, axisLabel:{color:css('--text-secondary'), fontSize:11}};
+  cO.yAxis = {type:'category', data:ranked.map(d => d[0]), axisLabel:{color:css('--text-secondary'), fontSize:11}, axisTick:{show:false}, axisLine:{show:false}};
+  cO.series = [{type:'bar', name:M[k].short, data:ranked.map(d => ({value:d[1], itemStyle:{color: k==='aqi' ? levelOf(d[1]).color : C[0], borderColor: k==='aqi' ? 'rgba(0,0,0,.3)' : 'transparent'}})), barWidth:'60%', itemStyle:{borderRadius:[0,4,4,0]}, label:{show:true, position:'right', color:css('--text-secondary'), fontSize:11}}];
+  chart('cCounty').setOption(cO, true);
+}
+function renderStatic(){
+  // 4. 各縣市 AQI 等級比例
+  const byC = {}; S.rows.forEach(r => { if (r.aqi == null) return; const c = byC[r.county] = byC[r.county] || {n:0, l:LEVELS.map(() => 0)}; c.n++; c.l[LEVELS.indexOf(levelOf(r.aqi))]++; });
+  const counties = Object.keys(byC).sort((a,b) => (byC[a].l[0]/byC[a].n) - (byC[b].l[0]/byC[b].n));
+  const used = LEVELS.map((l,i) => i).filter(i => counties.some(c => byC[c].l[i]));
+  const o = baseOpt(); o.grid = {left:64, right:16, top:30, bottom:24};
+  o.tooltip.axisPointer = {type:'shadow'}; o.tooltip.valueFormatter = v => v + '%';
+  o.xAxis = {type:'value', max:100, splitLine:{lineStyle:{color:css('--grid')}}, axisLabel:{color:css('--text-secondary'), fontSize:11, formatter:'{value}%'}};
+  o.yAxis = {type:'category', data:counties, axisLabel:{color:css('--text-secondary'), fontSize:11}, axisTick:{show:false}, axisLine:{show:false}};
+  o.series = used.map(i => ({type:'bar', stack:'s', name:LEVELS[i].name, data:counties.map(c => r1(byC[c].l[i] / byC[c].n * 100)), itemStyle:{color:LEVELS[i].color, borderColor:css('--surface-1'), borderWidth:1}, barWidth:'60%'}));
+  chart('cStatus').setOption(o, true);
+  // 5. 主要污染物
+  const pc = {}; S.rows.forEach(r => { if (r.aqi != null && r.aqi > 50 && r.pollutant) pc[r.pollutant] = (pc[r.pollutant] || 0) + 1; });
+  const pe = Object.entries(pc).sort((a,b) => a[1] - b[1]);
+  const pO = baseOpt(); pO.grid = {left:90, right:50, top:10, bottom:24}; pO.legend.show = false; pO.tooltip.axisPointer = {type:'shadow'};
+  pO.xAxis = {type:'value', splitLine:{lineStyle:{color:css('--grid')}}, axisLabel:{color:css('--text-secondary'), fontSize:11}};
+  pO.yAxis = {type:'category', data:pe.map(d => d[0]), axisLabel:{color:css('--text-secondary'), fontSize:12}, axisTick:{show:false}, axisLine:{show:false}};
+  pO.series = [{type:'bar', name:'測站×小時數', data:pe.map(d => d[1]), barWidth:'55%', itemStyle:{color:css('--s2'), borderRadius:[0,4,4,0]}, label:{show:true, position:'right', color:css('--text-secondary'), fontSize:11}}];
+  if (!pe.length) pO.title = {text:'此範圍內 AQI 都 ≤ 50，沒有主要污染物', left:'center', top:'middle', textStyle:{color:css('--text-secondary'), fontSize:13, fontWeight:400}};
+  chart('cPollutant').setOption(pO, true);
+  // 6. 相關係數
+  const n = CORR_KEYS.length, data = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const a = CORR_KEYS[i], b = CORR_KEYS[j]; let sx=0, sy=0, sxx=0, syy=0, sxy=0, c=0;
+    S.rows.forEach(r => { const x = r[a], y = r[b]; if (x == null || y == null) return; sx+=x; sy+=y; sxx+=x*x; syy+=y*y; sxy+=x*y; c++; });
+    const den = Math.sqrt((c*sxx - sx*sx) * (c*syy - sy*sy));
+    data.push([j, i, den ? Math.round((c*sxy - sx*sy) / den * 100) / 100 : null]);
+  }
+  const labels = CORR_KEYS.map(k => M[k].short);
+  const rO = baseOpt(); rO.legend.show = false; rO.grid = {left:70, right:16, top:10, bottom:70};
+  rO.tooltip = Object.assign(rO.tooltip, {trigger:'item', formatter:p => `${labels[p.value[1]]} × ${labels[p.value[0]]}<br>相關係數 r = ${p.value[2]}`});
+  rO.xAxis.data = labels; rO.xAxis.axisLabel.interval = 0; rO.xAxis.axisLabel.rotate = 40;
+  rO.yAxis = {type:'category', data:labels, inverse:true, axisLabel:{color:css('--text-secondary'), fontSize:11}, axisTick:{show:false}, axisLine:{show:false}};
+  rO.visualMap = {min:-1, max:1, orient:'horizontal', left:'center', bottom:0, itemHeight:160, itemWidth:10, show:false, inRange:{color:['#1757ac','#6aabf1', css('--mid'), '#f08a8a','#c62828']}};
+  rO.series = [{type:'heatmap', data, label:{show:true, fontSize:10, color:css('--text-primary'), formatter:p => p.value[2] == null ? '' : p.value[2].toFixed(1)}, itemStyle:{borderColor:css('--surface-1'), borderWidth:1}}];
+  chart('cCorr').setOption(rO, true);
+}
+function renderFields(){
+  const tb = document.getElementById('fieldTable'); tb.innerHTML = '';
+  const desc = {
+    'aqi':'依各污染物濃度換算的綜合指標，取最大的副指標', 'pm2.5':'粒徑 ≤ 2.5 微米的微粒，可深入肺部', 'pm2.5_avg':'AQI 使用的 PM2.5 移動平均值',
+    'pm10':'粒徑 ≤ 10 微米的微粒', 'pm10_avg':'AQI 使用的 PM10 移動平均值', 'o3':'由 NOₓ 與揮發性有機物在日照下生成，下午最高',
+    'o3_8hr':'臭氧 8 小時平均，AQI 主要使用', 'co':'不完全燃燒產生，主要來自車輛', 'co_8hr':'一氧化碳 8 小時平均',
+    'so2':'燃煤、燃油等工業燃燒產生', 'so2_avg':'二氧化硫移動平均', 'no2':'交通與燃燒排放，具刺激性', 'nox':'NO 與 NO₂ 的總和',
+    'no':'燃燒直接排放，很快氧化成 NO₂', 'wind_speed':'風速越大，污染物通常越容易擴散', 'wind_direc':'風「吹來」的方向，0 度為北、90 度為東',
+  };
+  const tr0 = tb.insertRow(); ['欄位','名稱','單位','說明'].forEach(t => { const th = document.createElement('th'); th.textContent = t; tr0.appendChild(th); });
+  [['status','AQI 等級','','依 AQI 值分為良好、普通、對敏感族群不健康等六級'],['pollutant','主要污染物','','AQI > 50 時決定 AQI 的污染物'],...NUMS.map(k => [k, M[k].label, M[k].unit, desc[k]])]
+    .forEach(row => { const tr = tb.insertRow(); row.forEach((t,i) => { const td = tr.insertCell(); td.textContent = t; if (i===0) td.style.fontFamily = 'ui-monospace,monospace'; }); });
+}
+
+/* ---------- 互動 ---------- */
+function fillSelect(id, keys, val){ const s = document.getElementById(id); keys.forEach(k => s.add(new Option(M[k].label + (M[k].unit ? `（${M[k].unit}）` : ''), k))); s.value = val; }
+let timer = null;
+function bind(){
+  fillSelect('mapMetric', MAP_METRICS, 'aqi'); fillSelect('natMetric', MAP_METRICS, 'aqi'); fillSelect('roseMetric', CORR_KEYS.filter(k => k !== 'wind_speed'), 'pm2.5');
+  document.getElementById('mapMetric').onchange = e => { S.mapMetric = e.target.value; renderLegend(); renderMap(); };
+  document.getElementById('natMetric').onchange = e => { S.natMetric = e.target.value; renderNational(); };
+  document.getElementById('roseMetric').onchange = e => { S.roseMetric = e.target.value; renderRoses(S.bySite.get(S.site) || []); };
+  document.getElementById('windToggle').onchange = renderMap;
+  document.getElementById('slider').oninput = e => { S.idx = +e.target.value; renderMap(); };
+  document.getElementById('range').onchange = e => { stop(); S.range = +e.target.value; renderAll(); };
+  document.getElementById('play').onclick = () => timer ? stop() : start();
+  window.addEventListener('resize', () => { Object.values(charts).forEach(c => c.resize()); });
+}
+function start(){
+  const sl = document.getElementById('slider');
+  if (S.idx >= S.hours.length - 1) S.idx = 0;
+  document.getElementById('play').textContent = '❚❚ 暫停';
+  timer = setInterval(() => { S.idx++; if (S.idx >= S.hours.length) { stop(); S.idx = S.hours.length - 1; } sl.value = S.idx; renderMap(); }, 500);
+}
+function stop(){ clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶ 播放'; }
+function renderAll(){
+  applyRange(); renderKpis(); renderLegend(); renderMap();
+  if (!S.site || !S.bySite.has(S.site)) {
+    const last = (S.byHour.get(S.hours[S.hours.length-1]) || []).filter(r => r.aqi != null).sort((a,b) => b.aqi - a.aqi)[0];
+    S.site = last ? last.siteid : [...S.bySite.keys()][0];
+  }
+  renderStation(); renderNational(); renderStatic();
+}
+
+(async function(){
+  try {
+    await load();
+    if (!ALL.length) throw new Error('沒有讀到資料');
+    document.getElementById('loading').hidden = true; document.getElementById('app').hidden = false;
+    initMap(); bind(); renderFields(); renderAll();
+  } catch(e) {
+    document.getElementById('loading').textContent = '資料載入失敗：' + e.message + '（請確認 repo 為公開，且 data/ 資料夾存在）';
+    console.error(e);
+  }
+})();
+</script>
+</body>
+</html>
