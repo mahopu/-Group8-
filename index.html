@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW" data-style="b">
+<html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,22 +12,19 @@
 <style>
 :root{
   color-scheme:light;
-  --bg:#eef0f2; --surface-1:#ffffff; --border:#e1e3e6;
-  --text-primary:#191919; --text-secondary:#62666b; --grid:#ececec;
+  /* 配色：觀測紀錄簿（淡灰綠紙色＋深綠主色） */
+  --bg:#e8ece4; --surface-1:#fbfcf8; --border:#cfd6c9;
+  --text-primary:#1f2a24; --text-secondary:#56645a; --grid:#e2e7dc; --accent:#2f6b4f;
+  /* 圖表系列色（經色盲辨識度驗證的順序） */
   --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
-  --mid:#efefef; --sea:#dbe6ee; --land:#f4f3ef; --outline:#8a8a8a; --accent:#257de0;
-  --font:system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; --font-head:var(--font);
-  --base:14px; --kpi:22px; --h1:18px; --lw:272px; --rw:420px; --chip-r:999px;
+  /* 地圖 */
+  --mid:#e6e9e1; --sea:#dfe7e4; --land:#f6f5ee; --outline:#7d8a80;
+  /* 字體：內文無襯線，標題與數字用明體 */
+  --font:system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --font-head:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  /* 尺寸 */
+  --base:14px; --kpi:22px; --h1:21px; --lw:272px; --rw:420px; --chip-r:3px;
 }
-/* ---------- 樣式 B：觀測紀錄簿 ---------- */
-html[data-style="b"]{
-  color-scheme:light;
-  --bg:#e8ece4; --surface-1:#fbfcf8; --border:#cfd6c9; --text-primary:#1f2a24; --text-secondary:#56645a; --grid:#e2e7dc;
-  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
-  --mid:#e6e9e1; --sea:#dfe7e4; --land:#f6f5ee; --outline:#7d8a80; --accent:#2f6b4f;
-  --font-head:"Noto Serif TC","Songti TC","PMingLiU",serif; --chip-r:3px; --h1:21px;
-}
-html[data-style="b"] .top{background-color:#f3f6ef;background-image:linear-gradient(#dfe6d8 1px,transparent 1px),linear-gradient(90deg,#dfe6d8 1px,transparent 1px);background-size:16px 16px}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text-primary);font:var(--base)/1.55 var(--font);overflow:hidden}
@@ -47,6 +44,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .app[hidden]{display:none}
 .app.no-left{--lw:0px} .app.no-right{--rw:0px!important}
 .top{grid-area:top;display:flex;align-items:center;gap:16px;padding:8px 14px;background:var(--surface-1);border-bottom:1px solid var(--border);min-width:0}
+.top{background-color:#f3f6ef;background-image:linear-gradient(#dfe6d8 1px,transparent 1px),linear-gradient(90deg,#dfe6d8 1px,transparent 1px);background-size:16px 16px} /* 方格紙頁首 */
 .top .title{min-width:0;flex:0 1 auto}
 .top h1{font-size:var(--h1);margin:0;line-height:1.25;white-space:nowrap}
 .top .title .small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
@@ -399,12 +397,12 @@ function renderKpis(){
 }
 
 /* ---------- 地圖 ---------- */
-const tileUrl = () => `https://{s}.basemaps.cartocdn.com/${document.documentElement.dataset.style === 'c' ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`;
+const TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
 let tiles, outline, tilesOk = false, fitMap = null;
 let map, markers = {}, arrows = L.layerGroup(), mapBins = {};
 function initMap(){
   map = L.map('map', {zoomSnap:0.25, preferCanvas:false}).setView([23.75, 120.95], 7);
-  tiles = L.tileLayer(tileUrl(), {attribution:'&copy; OpenStreetMap &copy; CARTO', maxZoom:12}).addTo(map);
+  tiles = L.tileLayer(TILE_URL, {attribution:'&copy; OpenStreetMap &copy; CARTO', maxZoom:12}).addTo(map);
   // 內嵌的台灣縣市界線：底圖載入不了時（例如離線、預覽視窗）仍能看到台灣輪廓
   const ol = document.getElementById('tw-outline');
   if (ol) {
