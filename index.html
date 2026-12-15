@@ -404,11 +404,18 @@ let map, markers = {}, arrows = L.layerGroup(), mapBins = {};
 function initMap(){
   map = L.map('map', {zoomSnap:0.25, preferCanvas:false}).setView([23.75, 120.95], 7);
   tiles = L.tileLayer(TILE_URL, {attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom:18}).addTo(map);
-  // 內嵌的台灣縣市界線：底圖載入不了時（例如離線、預覽視窗）仍能看到台灣輪廓
+  // 圖層順序（由下而上）：底圖 → 半透明遮罩 → 縣市界線 → 測站
+  map.createPane('wash');    map.getPane('wash').style.zIndex = 250;    map.getPane('wash').style.pointerEvents = 'none';
+  map.createPane('borders'); map.getPane('borders').style.zIndex = 300; map.getPane('borders').style.pointerEvents = 'none';
+  // 半透明遮罩：把彩色底圖壓淡，讓測站顏色更清楚
+  // 0.8：一般道路幾乎看不見，海岸線與國界（OSM 的紫色線）仍隱約可辨；想更淡就調高、更清楚就調低
+  const WASH_OPACITY = 0.8;
+  const wash = L.rectangle([[-85, -540], [85, 540]], {pane:'wash', interactive:false, stroke:false, fillColor:css('--surface-1'), fillOpacity:WASH_OPACITY});
+  // 內嵌的台灣縣市界線：疊在遮罩上；底圖載入不了時（離線、預覽視窗）改為填滿陸地，仍看得到台灣輪廓
   const ol = document.getElementById('tw-outline');
   if (ol) {
-    outline = L.geoJSON(JSON.parse(ol.textContent), {interactive:false, style:{color:css('--outline'), weight:0.8, fillColor:css('--land'), fillOpacity:1}}).addTo(map);
-    tiles.once('tileload', () => { tilesOk = true; outline.setStyle({fillOpacity:0, opacity:0.35}); });
+    outline = L.geoJSON(JSON.parse(ol.textContent), {pane:'borders', interactive:false, style:{color:css('--outline'), weight:1, opacity:0.9, fillColor:css('--land'), fillOpacity:1}}).addTo(map);
+    tiles.once('tileload', () => { tilesOk = true; wash.addTo(map); outline.setStyle({fillOpacity:0, color:'#4e5d52', weight:1.2, opacity:0.85}); });
   }
   // 自動縮放到所有測站
   const pts = ALL.filter(r => r.lat && r.lon).map(r => [r.lat, r.lon]);
