@@ -77,7 +77,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 #timeLabel{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .leaflet-container{font:inherit}
 .wind-arrow{pointer-events:none}
-#map path.leaflet-interactive{transition:fill .25s linear} /* 播放時測站顏色漸變 */
+#map path.leaflet-interactive{transition:fill .25s linear,fill-opacity .2s ease,stroke-opacity .2s ease} /* 播放時測站顏色漸變 */
 @media (prefers-reduced-motion: reduce){#map path.leaflet-interactive{transition:none}}
 
 .legend{display:grid;gap:4px;font-size:12px;color:var(--text-secondary)}
@@ -402,6 +402,8 @@ function renderKpis(){
 // 底圖：OpenStreetMap 標準圖磚（免金鑰，須標示出處）
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 let tiles, outline, tilesOk = false, fitMap = null;
+// 顯示風向箭頭時，測站圓圈的填色不透明度（原本 0.9）：調低讓箭頭更突出
+const MARKER_DIM = 0.3;
 let map, markers = {}, arrows = L.layerGroup(), mapBins = {};
 function initMap(){
   map = L.map('map', {zoomSnap:0.25, preferCanvas:false}).setView([23.75, 120.95], 7);
@@ -448,7 +450,7 @@ function renderLegend(){
 function renderMap(){
   const t = S.hours[S.idx]; const rows = S.byHour.get(t) || [];
   document.getElementById('timeLabel').textContent = fmtFull(t);
-  const k = S.mapKey; const present = new Set();
+  const k = S.mapKey; const present = new Set(), windOn = document.getElementById('windToggle').checked;
   rows.forEach(r => {
     if (!r.lat || !r.lon) return; present.add(r.siteid);
     let m = markers[r.siteid];
@@ -458,16 +460,17 @@ function renderMap(){
       markers[r.siteid] = m;
     }
     const sel = r.siteid === S.site;
-    m.setStyle({fillColor:colorFor(k, r[k]), radius: sel ? 11 : 8, weight: sel ? 3 : 1, color: sel ? css('--text-primary') : '#333'});
+    m.setStyle({fillColor:colorFor(k, r[k]), radius: sel ? 11 : 8, weight: sel ? 3 : 1, color: sel ? css('--text-primary') : '#333',
+                fillOpacity: windOn ? MARKER_DIM : 0.9, opacity: windOn && !sel ? 0.35 : 1});
     m.bindTooltip(`<b>${r.sitename}</b>（${r.county}）<br>${M[k].short}：${fmtV(r[k],k)} ${M[k].unit}<br>AQI ${fmtV(r.aqi)}｜${r.status || '—'}`, {direction:'top'});
   });
   Object.keys(markers).forEach(id => { if (!present.has(id)) markers[id].setStyle({fillColor:'#bdbdbd'}); });
   arrows.clearLayers();
-  if (document.getElementById('windToggle').checked) {
+  if (windOn) {
     rows.forEach(r => {
       if (r.wind_direc == null || r.wind_speed == null || !r.lat) return;
       const len = 10 + Math.min(r.wind_speed, 8) * 4, rot = (r.wind_direc + 180) % 360;
-      const svg = `<svg width="60" height="60" viewBox="-30 -30 60 60" style="transform:rotate(${rot}deg)"><line x1="0" y1="${len/2}" x2="0" y2="${-len/2}" stroke="#222" stroke-width="2"/><path d="M0 ${-len/2-5} L-4 ${-len/2+2} L4 ${-len/2+2}Z" fill="#222"/></svg>`;
+      const svg = `<svg width="60" height="60" viewBox="-30 -30 60 60" style="transform:rotate(${rot}deg)"><g stroke="#fff" stroke-width="4" stroke-linejoin="round" fill="#fff"><line x1="0" y1="${len/2}" x2="0" y2="${-len/2}"/><path d="M0 ${-len/2-5} L-4 ${-len/2+2} L4 ${-len/2+2}Z"/></g><line x1="0" y1="${len/2}" x2="0" y2="${-len/2}" stroke="#222" stroke-width="2"/><path d="M0 ${-len/2-5} L-4 ${-len/2+2} L4 ${-len/2+2}Z" fill="#222"/></svg>`;
       L.marker([r.lat, r.lon], {icon:L.divIcon({className:'wind-arrow', html:svg, iconSize:[60,60], iconAnchor:[30,30]}), interactive:false}).addTo(arrows);
     });
   }
