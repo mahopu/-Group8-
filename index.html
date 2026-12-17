@@ -42,13 +42,16 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
   grid-template-columns:var(--lw) minmax(0,1fr) var(--rw);grid-template-rows:auto minmax(0,1fr) auto;
   grid-template-areas:"top top top" "left map right" "tab tab tab";transition:grid-template-columns .25s ease}
 .app[hidden]{display:none}
-.app.no-left{--lw:0px} .app.no-right{--rw:0px!important}
+.app.no-left{--lw:0px!important} .app.no-right{--rw:0px!important}
 .top{grid-area:top;display:flex;align-items:center;gap:16px;padding:8px 14px;background:var(--surface-1);border-bottom:1px solid var(--border);min-width:0}
 .top{background-color:#f3f6ef;background-image:linear-gradient(#dfe6d8 1px,transparent 1px),linear-gradient(90deg,#dfe6d8 1px,transparent 1px);background-size:16px 16px} /* 方格紙頁首 */
 .top .title{min-width:0;flex:0 1 auto}
 .top h1{font-size:var(--h1);margin:0;line-height:1.25;white-space:nowrap}
 .top .title .small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
-.kpis{display:flex;margin-left:auto;min-width:0;overflow:hidden}
+.rangebox{margin-left:auto;padding:0 16px;display:flex;flex-direction:column;gap:2px;flex:none}
+.rangebox .k{font-size:12px;color:var(--text-secondary)}
+.rangebox select{font-size:14px;padding:5px 8px}
+.kpis{display:flex;min-width:0;overflow:hidden}
 .kpi{padding:0 16px;border-left:1px solid var(--border);white-space:nowrap}
 .kpi .k{font-size:12px;color:var(--text-secondary)}
 .kpi .v{font-size:var(--kpi);font-weight:650;line-height:1.15;font-variant-numeric:tabular-nums}
@@ -83,8 +86,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .legend{display:grid;gap:4px;font-size:12px;color:var(--text-secondary)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(0,0,0,.25)}
 
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{font:inherit;font-size:13px;padding:5px 11px;min-height:32px;cursor:pointer;border:1px solid transparent;border-radius:var(--chip-r);
+.chips{display:flex;flex-direction:column;gap:6px}
+.chip{width:100%;text-align:left;font:inherit;font-size:13px;padding:6px 12px;min-height:32px;cursor:pointer;border:1px solid transparent;border-radius:var(--chip-r);
   background:color-mix(in srgb,var(--text-primary) 7%,var(--surface-1));color:var(--text-secondary);
   transition:background-color .15s ease,color .15s ease,transform .15s ease,box-shadow .15s ease}
 .chip:hover{background:color-mix(in srgb,var(--accent) 14%,var(--surface-1));color:var(--text-primary);transform:translateY(-1px)}
@@ -124,7 +127,7 @@ details[open] summary{margin-bottom:8px}
 .cell h3{font-size:14px;margin:0}
 .cell .chart{flex:1;height:auto;min-height:0}
 
-@media (max-width:1360px){ .kpi:nth-child(4){display:none} }
+@media (max-width:1560px){ .kpi:nth-child(4){display:none} }
 @media (max-width:900px){
   .app{grid-template-columns:0 minmax(0,1fr) 0}
   .side{grid-row:2;z-index:1100;box-shadow:0 0 24px rgba(0,0,0,.2)}
@@ -147,16 +150,16 @@ details[open] summary{margin-bottom:8px}
   <header class="top">
     <button class="iconbtn" id="toggleLeft" aria-controls="left" aria-expanded="true" title="開關設定側欄">☰ 設定</button>
     <div class="title"><h1>臺灣空氣品質逐時觀測</h1><span class="muted small" id="dataInfo"></span></div>
+    <div class="rangebox"><label class="k" for="range">時間範圍</label>
+      <select id="range">
+        <option value="24">最近 24 小時</option><option value="72">最近 3 天</option><option value="168" selected>最近 7 天</option>
+        <option value="720">最近 30 天</option><option value="0">全部資料</option>
+      </select></div>
     <div class="kpis" id="kpis"></div>
     <button class="iconbtn" id="toggleRight" aria-controls="right" aria-expanded="true" title="開關測站側欄">測站 ☷</button>
   </header>
 
   <aside class="side left" id="left" aria-label="設定"><div class="in">
-    <div class="block"><h2>時間範圍</h2>
-      <select id="range" aria-label="時間範圍">
-        <option value="24">最近 24 小時</option><option value="72">最近 3 天</option><option value="168" selected>最近 7 天</option>
-        <option value="720">最近 30 天</option><option value="0">全部資料</option>
-      </select></div>
     <div class="block"><h2>觀看項目</h2><div class="chips" id="group" role="group" aria-label="觀看項目"></div></div>
     <div class="block" id="mapKeyWrap"><h2>地圖顯示</h2><select id="mapKey" aria-label="地圖顯示"></select></div>
     <div class="block"><h2>圖例</h2><div class="legend" id="mapLegend"></div>
@@ -641,19 +644,28 @@ function fillMapKey(){
   g.keys.forEach((k, i) => sel.add(new Option(g.names[i], k))); sel.value = S.mapKey;
   document.getElementById('mapKeyWrap').style.display = g.keys.length > 1 ? '' : 'none';
 }
+function alignLeft(){
+  const app = document.getElementById('app'), h1 = document.querySelector('.top h1');
+  if (!h1 || window.innerWidth <= 900) { app.style.removeProperty('--lw'); app.style.removeProperty('--lw-open'); return; }
+  const r = document.createRange(); r.selectNodeContents(h1);
+  const w = Math.max(200, Math.round(r.getBoundingClientRect().right - app.getBoundingClientRect().left));
+  app.style.setProperty('--lw-open', w + 'px');
+  if (!app.classList.contains('no-left')) app.style.setProperty('--lw', w + 'px'); else app.style.removeProperty('--lw');
+}
+function alignPanels(){ alignLeft(); alignRight(); }
 function alignRight(){
   const app = document.getElementById('app'), kpi = document.querySelectorAll('#kpis .kpi')[1];
   if (!kpi || window.innerWidth <= 900) { app.style.removeProperty('--rw'); app.style.removeProperty('--rw-open'); return; }
   const w = Math.round(app.getBoundingClientRect().right - kpi.getBoundingClientRect().left);
   app.style.setProperty('--rw-open', w + 'px');
   if (!app.classList.contains('no-right')) app.style.setProperty('--rw', w + 'px'); else app.style.removeProperty('--rw');
-  clearTimeout(alignRight.t); alignRight.t = setTimeout(resizeAll, 300);
+  clearTimeout(alignRight.t); alignRight.t = setTimeout(() => { resizeAll(); fitMap && fitMap(); }, 320);
 }
 function resizeAll(){ if (map) map.invalidateSize(); Object.values(charts).forEach(c => c.resize()); }
 function togglePanel(side, force){
   const app = document.getElementById('app'), cls = 'no-' + side;
   const open = force !== undefined ? force : app.classList.contains(cls);
-  app.classList.toggle(cls, !open); alignRight();
+  app.classList.toggle(cls, !open); alignPanels();
   document.getElementById(side === 'left' ? 'toggleLeft' : 'toggleRight').setAttribute('aria-expanded', open);
   setTimeout(resizeAll, 280);
 }
@@ -698,7 +710,7 @@ function bind(){
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('drawer').classList.contains('open')) setDrawer(false); });
   if (window.innerWidth <= 900) { togglePanel('left', false); togglePanel('right', false); }
   document.getElementById('play').onclick = () => timer ? stop() : start();
-  window.addEventListener('resize', () => { alignRight(); Object.values(charts).forEach(c => c.resize()); });
+  window.addEventListener('resize', () => { alignPanels(); Object.values(charts).forEach(c => c.resize()); });
 }
 // 播放：不論時間範圍多長，從頭播到尾都是 10 秒，滑桿連續移動、地圖逐小時更新
 const PLAY_MS = 10000;
@@ -733,7 +745,8 @@ function renderAll(){
     await load();
     if (!ALL.length) throw new Error('沒有讀到資料');
     document.getElementById('loading').remove(); document.getElementById('app').hidden = false;
-    initMap(); bind(); renderFields(); renderAll(); alignRight();
+    initMap(); bind(); renderFields(); renderAll(); alignPanels();
+    if (document.fonts) document.fonts.ready.then(alignPanels);  // 標題字體載入後再對齊一次
   } catch(e) {
     document.getElementById('loading').textContent = '資料載入失敗：' + e.message + '（請確認 repo 為公開，且 data/ 資料夾存在）';
     console.error(e);
