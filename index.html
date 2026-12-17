@@ -12,24 +12,28 @@
 <style>
 :root{
   color-scheme:light;
-  /* 配色：觀測紀錄簿（淡灰綠紙色＋深綠主色） */
-  --bg:#e8ece4; --surface-1:#fbfcf8; --border:#cfd6c9;
-  --text-primary:#1f2a24; --text-secondary:#56645a; --grid:#e2e7dc; --accent:#2f6b4f;
-  /* 圖表系列色（經色盲辨識度驗證的順序） */
-  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
+  /* 配色：黑白灰單色系 */
+  --bg:#ececec; --surface-1:#ffffff; --border:#dcdcdc;
+  --text-primary:#1b1b1b; --text-secondary:#5f5f5f; --grid:#ebebeb; --accent:#1f1f1f;
+  /* 圖表系列色：低彩度、明度相近的一組（多條線時另以實線／虛線區分） */
+  --s1:#3b6ea5; --s2:#c27c3e; --s3:#3d9a88; --s4:#b85c5c; --s5:#8a7fc0; --s6:#7c8a3a; --s7:#6b6b6b; --s8:#a3a3a3;
   /* 地圖 */
-  --mid:#e6e9e1; --sea:#dfe7e4; --land:#f6f5ee; --outline:#7d8a80;
+  --mid:#e8e8e8; --sea:#e3e5e7; --land:#f8f8f8; --outline:#8c8c8c;
   /* 字體：內文無襯線，標題與數字用明體 */
   --font:system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
   --font-head:"Noto Serif TC","Songti TC","PMingLiU",serif;
   /* 尺寸 */
-  --base:14px; --kpi:22px; --h1:21px; --lw:272px; --rw:420px; --chip-r:3px;
+  --base:14px; --kpi:22px; --h1:21px; --lw:272px; --rw:420px;
+  /* 圓角與陰影：小元件 8px、面板內區塊 12px、外層面板 16px */
+  --r-s:8px; --r-m:12px; --r-l:16px; --chip-r:var(--r-s); --gap:10px;
+  --shadow-1:0 1px 2px rgba(0,0,0,.05),0 2px 10px rgba(0,0,0,.05);
+  --shadow-2:0 12px 36px rgba(0,0,0,.16);
 }
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text-primary);font:var(--base)/1.55 var(--font);overflow:hidden}
 h1,h3,.kpi .v{font-family:var(--font-head)}
-button,select{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface-1);color:var(--text-primary);cursor:pointer}
+button,select{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--r-s);background:var(--surface-1);color:var(--text-primary);cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .muted{color:var(--text-secondary)} .small{font-size:12px}
@@ -38,13 +42,13 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 #loading{height:100%;display:grid;place-items:center;color:var(--text-secondary)}
 
 /* ---------- 全視窗版面 ---------- */
-.app{position:relative;overflow:hidden;overflow:clip;height:100vh;height:100dvh;display:grid;
+.app{position:relative;overflow:hidden;overflow:clip;height:100vh;height:100dvh;display:grid;padding:var(--gap);row-gap:var(--gap);
   grid-template-columns:var(--lw) minmax(0,1fr) var(--rw);grid-template-rows:auto minmax(0,1fr) auto;
   grid-template-areas:"top top top" "left map right" "tab tab tab";transition:grid-template-columns .25s ease}
 .app[hidden]{display:none}
 .app.no-left{--lw:0px!important} .app.no-right{--rw:0px!important}
-.top{grid-area:top;display:flex;align-items:center;gap:16px;padding:8px 14px;background:var(--surface-1);border-bottom:1px solid var(--border);min-width:0}
-.top{background-color:#f3f6ef;background-image:linear-gradient(#dfe6d8 1px,transparent 1px),linear-gradient(90deg,#dfe6d8 1px,transparent 1px);background-size:16px 16px} /* 方格紙頁首 */
+.top{grid-area:top;display:flex;align-items:center;gap:16px;padding:8px 14px;background:var(--surface-1);border:1px solid var(--border);border-radius:var(--r-l);box-shadow:var(--shadow-1);min-width:0}
+.top{background-color:#f7f7f7;background-image:linear-gradient(#e9e9e9 1px,transparent 1px),linear-gradient(90deg,#e9e9e9 1px,transparent 1px);background-size:16px 16px} /* 方格紙頁首 */
 .top .title{min-width:0;flex:0 1 auto}
 .top h1{font-size:var(--h1);margin:0;line-height:1.25;white-space:nowrap}
 .top .title .small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
@@ -59,22 +63,26 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .iconbtn{flex:none;min-width:36px;min-height:34px}
 .iconbtn[aria-expanded="true"]{background:color-mix(in srgb,var(--accent) 12%,var(--surface-1));border-color:color-mix(in srgb,var(--accent) 40%,var(--border))}
 
-.side{background:var(--surface-1);overflow:hidden auto;min-width:0;scrollbar-width:thin}
-.side.left{grid-area:left;border-right:1px solid var(--border)}
-.side.right{grid-area:right;border-left:1px solid var(--border)}
+.side{background:var(--surface-1);overflow:hidden auto;min-width:0;scrollbar-width:thin;border:1px solid var(--border);border-radius:var(--r-l);box-shadow:var(--shadow-1)}
+.side.left{grid-area:left}
+.side.right{grid-area:right}
 .app.no-left .side.left,.app.no-right .side.right{visibility:hidden;border:0}
 .side .in{padding:14px 16px 18px}
-.side.left .in{width:var(--lw-open,272px)}
-.side.right .in{width:var(--rw-open,420px)}
+.side.left .in{width:calc(var(--lw-open,272px) - 2px)}
+.side.right .in{width:calc(var(--rw-open,420px) - 2px)}
 .block{padding:12px 0;border-top:1px solid var(--border)} .block:first-child{border-top:0;padding-top:0}
 .block h2{font-size:12px;font-weight:600;color:var(--text-secondary);margin:0 0 8px}
 .side h3{font-size:14px;margin:0 0 2px}
 .side select{width:100%}
 
-.mapwrap{grid-area:map;position:relative;min-width:0;min-height:0}
-#map{position:absolute;inset:0;background:var(--sea)}
+.mapwrap{grid-area:map;position:relative;min-width:0;min-height:0;margin:0 var(--gap);transition:margin .25s ease}
+.app.no-left .mapwrap{margin-left:0} .app.no-right .mapwrap{margin-right:0}
+#map{position:absolute;inset:0;background:var(--sea);border-radius:var(--r-l);border:1px solid var(--border);box-shadow:var(--shadow-1);overflow:hidden}
+.leaflet-bar{border:1px solid var(--border)!important;border-radius:var(--r-s)!important;overflow:hidden;box-shadow:var(--shadow-1)!important}
+.leaflet-control-attribution{border-top-left-radius:var(--r-s)}
 .timebar{position:absolute;left:12px;right:12px;bottom:26px;z-index:1000;display:flex;gap:10px;align-items:center;
-  padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--surface-1) 92%,transparent);border:1px solid var(--border);backdrop-filter:blur(6px)}
+  padding:8px 12px;border-radius:var(--r-m);background:color-mix(in srgb,var(--surface-1) 92%,transparent);border:1px solid var(--border);box-shadow:var(--shadow-1);backdrop-filter:blur(6px)}
+#play{border-radius:var(--r-s)}
 .timebar input{flex:1;accent-color:var(--accent)}
 #play{white-space:nowrap;flex:none}
 #timeLabel{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
@@ -84,7 +92,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 @media (prefers-reduced-motion: reduce){#map path.leaflet-interactive{transition:none}}
 
 .legend{display:grid;gap:4px;font-size:12px;color:var(--text-secondary)}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px;border:1px solid rgba(0,0,0,.25)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid rgba(0,0,0,.25)}
 
 .chips{display:flex;flex-direction:column;gap:6px}
 .chip{width:100%;text-align:left;font:inherit;font-size:13px;padding:6px 12px;min-height:32px;cursor:pointer;border:1px solid transparent;border-radius:var(--chip-r);
@@ -99,7 +107,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .roses{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .chart.sq{height:210px}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
-th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--border)}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:0}
+tr[style] td:first-child{border-radius:var(--r-s) 0 0 var(--r-s)} tr[style] td:last-child{border-radius:0 var(--r-s) var(--r-s) 0} /* 目前觀看項目的列 */
 th{color:var(--text-secondary);font-weight:500}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;color:#111;border:1px solid rgba(0,0,0,.2)}
@@ -108,29 +118,30 @@ details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text-s
 details[open] summary{margin-bottom:8px}
 
 /* 全台分析抽屜：從底部拉出，2×3 網格一次看完 */
-.drawer-tab{grid-area:tab;border:0;border-radius:0;background:var(--accent);color:#fff;padding:9px 14px;text-align:left;font-weight:600;font-size:13px}
+.drawer-tab{grid-area:tab;border:0;border-radius:var(--r-m);background:var(--accent);color:#fff;padding:9px 16px;text-align:left;font-weight:600;font-size:13px;box-shadow:var(--shadow-1)}
 .drawer-tab:hover{background:color-mix(in srgb,var(--accent) 85%,#000)}
-.drawer{grid-area:2/1/4/4;z-index:1200;background:var(--bg);display:flex;flex-direction:column;min-height:0;
-  transform:translateY(100%);visibility:hidden;transition:transform .38s cubic-bezier(.22,.61,.36,1),visibility 0s linear .38s}
+.drawer{grid-area:2/1/4/4;z-index:1200;background:var(--bg);display:flex;flex-direction:column;min-height:0;border:1px solid var(--border);border-radius:var(--r-l);box-shadow:var(--shadow-2);overflow:hidden;
+  transform:translateY(calc(100% + 2 * var(--gap)));visibility:hidden;transition:transform .38s cubic-bezier(.22,.61,.36,1),visibility 0s linear .38s}
 .drawer.open{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.22,.61,.36,1)}
 .drawer-head{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--surface-1);border-bottom:1px solid var(--border)}
 .drawer-head h2{font-size:15px;margin:0;white-space:nowrap;font-family:var(--font-head)}
 .drawer-head p{margin:0;flex:1;min-width:0}
-.drawer-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:1px;background:var(--border)}
+.drawer-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:var(--gap);padding:var(--gap)}
 .cell[hidden]{display:none}
 .cell{animation:cellin .3s ease}
 @keyframes cellin{from{opacity:0}to{opacity:1}}
 .pages{display:flex;gap:6px}
 .pages button{border-radius:var(--chip-r);border-color:transparent;background:color-mix(in srgb,var(--text-primary) 7%,var(--surface-1));color:var(--text-secondary);font-size:12px;padding:4px 10px;position:relative;overflow:hidden}
 .pages button[aria-pressed="true"]{background:var(--accent);color:#fff}
-.cell{background:var(--surface-1);padding:10px 12px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.cell{background:var(--surface-1);padding:12px 14px;display:flex;flex-direction:column;min-height:0;min-width:0;border:1px solid var(--border);border-radius:var(--r-m);box-shadow:var(--shadow-1)}
 .cell h3{font-size:14px;margin:0}
 .cell .chart{flex:1;height:auto;min-height:0}
 
 @media (max-width:1560px){ .kpi:nth-child(4){display:none} }
 @media (max-width:900px){
   .app{grid-template-columns:0 minmax(0,1fr) 0}
-  .side{grid-row:2;z-index:1100;box-shadow:0 0 24px rgba(0,0,0,.2)}
+  .side{grid-row:2;z-index:1100;box-shadow:var(--shadow-2)}
+  .mapwrap{margin:0!important}
   .side.left{grid-column:1/4;justify-self:start;width:min(86vw,300px)}
   .side.right{grid-column:1/4;justify-self:end;width:min(92vw,420px)}
   .side .in{width:auto!important}
@@ -279,7 +290,12 @@ const LEVELS = [
   {max:500, name:'危害',             color:'#7e0023'},
 ];
 const levelOf = v => LEVELS.find(l => v <= l.max) || LEVELS[LEVELS.length-1];
-const BLUES = ['#cce3fd','#9dc8f7','#6aabf1','#338ced','#2370cd','#1757ac','#0e3d7e'];
+// 數值大小用的單色深淺階（淺 → 深，石板藍灰）
+const RAMP = ['#e3e8ee','#c4ced9','#9fb0c2','#7a91aa','#587392','#3d5876','#26394f'];
+// 正負相關用的雙色階（藍灰 ↔ 磚紅，中間為灰）
+const DIVERGE = ['#3d5876','#9fb0c2','#ededed','#d6a7a0','#a5544a'];
+// 多條線時的線型，讓顏色相近的線也分得出來
+const DASHES = ['solid','dashed','dotted',[8,3,2,3],[2,3],[12,4]];
 const DIRS = ['北','北北東','東北','東北東','東','東南東','東南','南南東','南','南南西','西南','西南西','西','西北西','西北','北北西'];
 
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -369,13 +385,18 @@ function baseOpt(){
   return {
     textStyle:{fontFamily:css('--font'), color:tp},
     grid:{left:48, right:16, top:30, bottom:36, containLabel:false},
-    tooltip:{trigger:'axis', confine:true, backgroundColor:css('--surface-1'), borderColor:css('--border'), textStyle:{color:tp, fontSize:12}, valueFormatter:v => v==null?'—':v},
-    legend:{top:0, left:44, textStyle:{color:ts, fontSize:12}, itemWidth:14, itemHeight:8, icon:'roundRect'},
-    xAxis:{type:'category', axisLine:{lineStyle:{color:g}}, axisTick:{show:false}, axisLabel:{color:ts, fontSize:11, hideOverlap:true}},
-    yAxis:{type:'value', splitLine:{lineStyle:{color:g}}, axisLabel:{color:ts, fontSize:11}, nameTextStyle:{color:ts, fontSize:11}},
+    // 提示框：圓角、柔和陰影、無外框
+    tooltip:{trigger:'axis', confine:true, backgroundColor:css('--surface-1'), borderWidth:0, padding:[8,12],
+      extraCssText:'border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.14);', textStyle:{color:tp, fontSize:12},
+      axisPointer:{type:'line', lineStyle:{color:ts, width:1, type:'dashed'}}, valueFormatter:v => v==null?'—':v},
+    legend:{top:0, left:44, textStyle:{color:ts, fontSize:12}, itemWidth:8, itemHeight:8, itemGap:14, icon:'circle'},
+    // 座標軸：去掉軸線與刻度，格線改虛線，讓資料成為主角
+    xAxis:{type:'category', axisLine:{show:true, lineStyle:{color:g}}, axisTick:{show:false}, axisLabel:{color:ts, fontSize:11, hideOverlap:true, margin:10}},
+    yAxis:{type:'value', axisLine:{show:false}, splitLine:{lineStyle:{color:g, type:[4,4]}}, axisLabel:{color:ts, fontSize:11}, nameTextStyle:{color:ts, fontSize:11}},
   };
 }
-function lineSeries(name, data, color, extra){ return Object.assign({name, type:'line', data, showSymbol:false, symbolSize:8, connectNulls:false, lineStyle:{width:2, color}, itemStyle:{color}, emphasis:{focus:'series'}}, extra||{}); }
+function lineSeries(name, data, color, extra){ return Object.assign({name, type:'line', data, showSymbol:false, symbol:'circle', symbolSize:8, connectNulls:false,
+  lineStyle:{width:2, color, cap:'round', join:'round'}, itemStyle:{color, borderColor:'#fff', borderWidth:2}, emphasis:{focus:'series', lineStyle:{width:2.5}}}, extra||{}); }
 
 /* ---------- KPI ---------- */
 function renderKpis(){
@@ -441,14 +462,14 @@ function initMap(){
 function colorFor(k, v){
   if (v == null) return '#bdbdbd';
   if (k === 'aqi') return levelOf(v).color;
-  const b = mapBins[k]; let i = 0; while (i < b.length && v > b[i]) i++; return BLUES[i];
+  const b = mapBins[k]; let i = 0; while (i < b.length && v > b[i]) i++; return RAMP[i];
 }
 function renderLegend(){
   const el = document.getElementById('mapLegend'); el.innerHTML = '';
   const item = (c, t) => { const s = document.createElement('span'); const i = document.createElement('i'); i.style.background = c; s.append(i, document.createTextNode(t)); el.appendChild(s); };
   const k = S.mapKey;
   if (k === 'aqi') LEVELS.forEach((l, i) => item(l.color, `${i ? LEVELS[i-1].max+1 : 0}–${l.max} ${l.name}`));
-  else { const b = mapBins[k]; BLUES.forEach((c, i) => item(c, i === 0 ? `≤ ${fmtV(b[0],k)}` : i === BLUES.length-1 ? `> ${fmtV(b[i-1],k)}` : `${fmtV(b[i-1],k)}–${fmtV(b[i],k)}`)); item('#bdbdbd','無資料'); el.appendChild(document.createTextNode(`（單位 ${M[k].unit}，依全期資料分 7 級）`)); }
+  else { const b = mapBins[k]; RAMP.forEach((c, i) => item(c, i === 0 ? `≤ ${fmtV(b[0],k)}` : i === RAMP.length-1 ? `> ${fmtV(b[i-1],k)}` : `${fmtV(b[i-1],k)}–${fmtV(b[i],k)}`)); item('#bdbdbd','無資料'); el.appendChild(document.createTextNode(`（單位 ${M[k].unit}，依全期資料分 7 級）`)); }
 }
 function renderMap(){
   const t = S.hours[S.idx]; const rows = S.byHour.get(t) || [];
@@ -512,8 +533,8 @@ function renderStationCharts(rows){
   document.getElementById('mainSub').textContent = g.desc;
   const o = baseOpt(); o.xAxis.data = S.hours.map(fmtHour);
   const bands = LEVELS.slice(0,4).map((l,i) => [{yAxis: i ? LEVELS[i-1].max : 0, itemStyle:{color:l.color, opacity:.14}}, {yAxis:l.max}]);
-  o.series = g.keys.map((k, i) => lineSeries(g.names[i], seriesOf(rows, k), C[i], k === 'aqi' ? {markArea:{silent:true, data:bands}} : null));
-  if (g.keys.length < 2) o.legend.show = false;
+  o.series = g.keys.map((k, i) => { const sr = lineSeries(g.names[i], seriesOf(rows, k), C[i], k === 'aqi' ? {markArea:{silent:true, data:bands}} : null); sr.lineStyle.type = DASHES[i]; return sr; });
+  if (g.keys.length < 2) o.legend.show = false; else { delete o.legend.icon; o.legend.itemWidth = 24; o.legend.itemHeight = 10; }
   o.dataZoom = [{type:'inside'}]; o.grid.right = 28;
   chart('cMain').setOption(o, true);
   renderRoses(rows);
@@ -530,7 +551,7 @@ function polarBase(){
 }
 function renderRoses(rows){
   const classes = [[0,1,'< 1 m/s'],[1,2,'1–2'],[2,4,'2–4'],[4,6,'4–6'],[6,99,'≥ 6']];
-  const cols = [BLUES[1], BLUES[2], BLUES[3], BLUES[5], BLUES[6]];
+  const cols = [RAMP[1], RAMP[2], RAMP[3], RAMP[5], RAMP[6]];
   const cnt = classes.map(() => Array(16).fill(0));
   rows.forEach(r => { if (r.wind_direc == null || r.wind_speed == null) return; const ci = classes.findIndex(c => r.wind_speed >= c[0] && r.wind_speed < c[1]); cnt[ci][dirIndex(r.wind_direc)]++; });
   const o = polarBase(); o.radiusAxis.name = '時數';
@@ -541,7 +562,7 @@ function renderRoses(rows){
   const k = S.mapKey === 'aqi' ? 'pm2.5' : S.mapKey, sums = Array(16).fill(0), ns = Array(16).fill(0);
   rows.forEach(r => { if (r.wind_direc == null || r[k] == null) return; const i = dirIndex(r.wind_direc); sums[i] += r[k]; ns[i]++; });
   const p = polarBase(); p.legend.show = false;
-  p.series = [{type:'bar', coordinateSystem:'polar', name:M[k].short, data:sums.map((s,i) => ns[i] ? r1(s/ns[i]) : null), itemStyle:{color:css('--s2'), borderColor:css('--surface-1'), borderWidth:1}}];
+  p.series = [{type:'bar', coordinateSystem:'polar', name:M[k].short, data:sums.map((s,i) => ns[i] ? r1(s/ns[i]) : null), roundCap:true, itemStyle:{color:RAMP[4], borderColor:css('--surface-1'), borderWidth:1}}];
   p.tooltip.formatter = q => `${q.name} 風吹來時<br>平均 ${M[k].short}：${q.value ?? '—'} ${M[k].unit}（${ns[q.dataIndex]} 小時）`;
   chart('cPRose').setOption(p, true);
   document.getElementById('proseTitle').textContent = k === 'wind_speed' ? '各風向的平均風速' : `污染玫瑰圖：${M[k].short}`;
@@ -558,11 +579,11 @@ function renderNational(){
   o.series = types.map((ty, i) => {
     const acc = Array.from({length:24}, () => []);
     S.rows.forEach(r => { if (r.sitetype === ty && r[k] != null) acc[tw(r.t).h].push(r[k]); });
-    return lineSeries(ty, acc.map(a => r1(mean(a))), C[i], {showSymbol:false});
+    const sr = lineSeries(ty, acc.map(a => r1(mean(a))), C[i], {showSymbol:false}); sr.lineStyle.type = DASHES[i]; return sr;
   });
   const allAcc = Array.from({length:24}, () => []); S.rows.forEach(r => { if (r[k] != null) allAcc[tw(r.t).h].push(r[k]); });
-  o.series.push(lineSeries('全台平均', allAcc.map(a => r1(mean(a))), css('--text-primary'), {lineStyle:{width:3, type:'dashed', color:css('--text-primary')}}));
-  o.legend.type = 'scroll'; o.grid.top = 40;
+  o.series.push(lineSeries('全台平均', allAcc.map(a => r1(mean(a))), css('--text-primary'), {lineStyle:{width:3, type:'solid', color:css('--text-primary')}}));
+  o.legend.type = 'scroll'; o.grid.top = 54; delete o.legend.icon; o.legend.itemWidth = 24; o.legend.itemHeight = 10;
   chart('cDiurnal').setOption(o, true);
   // 2. 日期 × 小時熱度圖
   const days = [...new Set(S.hours.map(fmtDay))];
@@ -572,9 +593,9 @@ function renderNational(){
   hO.grid = {left:48, right:16, top:10, bottom:70};
   hO.xAxis.data = [...Array(24).keys()].map(h => h + ''); hO.xAxis.name = '時';
   hO.yAxis = {type:'category', data:days, axisLabel:{color:css('--text-secondary'), fontSize:11}, axisLine:{show:false}, axisTick:{show:false}, inverse:true};
-  hO.visualMap = {min:lo, max:hi, calculable:false, text:[`高 ${hi}`, `低 ${lo}`], orient:'horizontal', left:'center', bottom:4, itemHeight:160, itemWidth:10, inRange:{color:BLUES}, textStyle:{color:css('--text-secondary'), fontSize:11}, precision:1};
+  hO.visualMap = {min:lo, max:hi, calculable:false, text:[`高 ${hi}`, `低 ${lo}`], orient:'horizontal', left:'center', bottom:4, itemHeight:160, itemWidth:10, inRange:{color:RAMP}, textStyle:{color:css('--text-secondary'), fontSize:11}, precision:1};
   hO.legend.show = false;
-  hO.series = [{type:'heatmap', data:cells, itemStyle:{borderColor:css('--surface-1'), borderWidth:1}}];
+  hO.series = [{type:'heatmap', data:cells, itemStyle:{borderColor:css('--surface-1'), borderWidth:2, borderRadius:4}}];
   chart('cHeat').setOption(hO, true);
   // 3. 縣市排名
   const byC = {}; S.rows.forEach(r => { if (r[k] != null) (byC[r.county] = byC[r.county] || []).push(r[k]); });
@@ -583,7 +604,7 @@ function renderNational(){
   cO.tooltip.axisPointer = {type:'shadow'};
   cO.xAxis = {type:'value', splitLine:{lineStyle:{color:css('--grid')}}, axisLabel:{color:css('--text-secondary'), fontSize:11}};
   cO.yAxis = {type:'category', data:ranked.map(d => d[0]), axisLabel:{color:css('--text-secondary'), fontSize:10, interval:0}, axisTick:{show:false}, axisLine:{show:false}};
-  cO.series = [{type:'bar', name:M[k].short, data:ranked.map(d => ({value:d[1], itemStyle:{color: k==='aqi' ? levelOf(d[1]).color : C[0], borderColor: k==='aqi' ? 'rgba(0,0,0,.3)' : 'transparent'}})), barWidth:'60%', itemStyle:{borderRadius:[0,4,4,0]}, label:{show:true, position:'right', color:css('--text-secondary'), fontSize:11}}];
+  cO.series = [{type:'bar', name:M[k].short, data:ranked.map(d => ({value:d[1], itemStyle:{color: k==='aqi' ? levelOf(d[1]).color : RAMP[4], borderColor: k==='aqi' ? 'rgba(0,0,0,.3)' : 'transparent'}})), barWidth:'58%', itemStyle:{borderRadius:[0,6,6,0]}, label:{show:true, position:'right', color:css('--text-secondary'), fontSize:11}}];
   chart('cCounty').setOption(cO, true);
 }
 function renderStatic(){
@@ -603,7 +624,7 @@ function renderStatic(){
   const pO = baseOpt(); pO.grid = {left:90, right:50, top:10, bottom:24}; pO.legend.show = false; pO.tooltip.axisPointer = {type:'shadow'};
   pO.xAxis = {type:'value', splitLine:{lineStyle:{color:css('--grid')}}, axisLabel:{color:css('--text-secondary'), fontSize:11}};
   pO.yAxis = {type:'category', data:pe.map(d => d[0]), axisLabel:{color:css('--text-secondary'), fontSize:12}, axisTick:{show:false}, axisLine:{show:false}};
-  pO.series = [{type:'bar', name:'測站×小時數', data:pe.map(d => d[1]), barWidth:'55%', itemStyle:{color:css('--s2'), borderRadius:[0,4,4,0]}, label:{show:true, position:'right', color:css('--text-secondary'), fontSize:11}}];
+  pO.series = [{type:'bar', name:'測站×小時數', data:pe.map(d => d[1]), barWidth:'50%', itemStyle:{color:RAMP[4], borderRadius:[0,6,6,0]}, label:{show:true, position:'right', color:css('--text-secondary'), fontSize:11}}];
   if (!pe.length) pO.title = {text:'此範圍內 AQI 都 ≤ 50，沒有主要污染物', left:'center', top:'middle', textStyle:{color:css('--text-secondary'), fontSize:13, fontWeight:400}};
   chart('cPollutant').setOption(pO, true);
   // 6. 相關係數
@@ -619,8 +640,9 @@ function renderStatic(){
   rO.tooltip = Object.assign(rO.tooltip, {trigger:'item', formatter:p => `${labels[p.value[1]]} × ${labels[p.value[0]]}<br>相關係數 r = ${p.value[2]}`});
   rO.xAxis.data = labels; rO.xAxis.axisLabel.interval = 0; rO.xAxis.axisLabel.rotate = 40;
   rO.yAxis = {type:'category', data:labels, inverse:true, axisLabel:{color:css('--text-secondary'), fontSize:11}, axisTick:{show:false}, axisLine:{show:false}};
-  rO.visualMap = {min:-1, max:1, orient:'horizontal', left:'center', bottom:0, itemHeight:160, itemWidth:10, show:false, inRange:{color:['#1757ac','#6aabf1', css('--mid'), '#f08a8a','#c62828']}};
-  rO.series = [{type:'heatmap', data, label:{show:true, fontSize:10, color:css('--text-primary'), formatter:p => p.value[2] == null ? '' : p.value[2].toFixed(1)}, itemStyle:{borderColor:css('--surface-1'), borderWidth:1}}];
+  rO.visualMap = {min:-1, max:1, orient:'horizontal', left:'center', bottom:0, itemHeight:160, itemWidth:10, show:false, inRange:{color:DIVERGE}};
+  const darkCell = v => v != null && Math.abs(v) >= 0.6;
+  rO.series = [{type:'heatmap', data:data.map(d => ({value:d, label:{color: darkCell(d[2]) ? '#fff' : css('--text-primary')}})), label:{show:true, fontSize:10, formatter:p => p.value[2] == null ? '' : p.value[2].toFixed(1)}, itemStyle:{borderColor:css('--surface-1'), borderWidth:2, borderRadius:4}}];
   chart('cCorr').setOption(rO, true);
 }
 function renderFields(){
@@ -648,7 +670,8 @@ function alignLeft(){
   const app = document.getElementById('app'), h1 = document.querySelector('.top h1');
   if (!h1 || window.innerWidth <= 900) { app.style.removeProperty('--lw'); app.style.removeProperty('--lw-open'); return; }
   const r = document.createRange(); r.selectNodeContents(h1);
-  const w = Math.max(200, Math.round(r.getBoundingClientRect().right - app.getBoundingClientRect().left));
+  const pad = parseFloat(getComputedStyle(app).paddingLeft) || 0;
+  const w = Math.max(200, Math.round(r.getBoundingClientRect().right - app.getBoundingClientRect().left - pad));
   app.style.setProperty('--lw-open', w + 'px');
   if (!app.classList.contains('no-left')) app.style.setProperty('--lw', w + 'px'); else app.style.removeProperty('--lw');
 }
@@ -656,7 +679,8 @@ function alignPanels(){ alignLeft(); alignRight(); }
 function alignRight(){
   const app = document.getElementById('app'), kpi = document.querySelectorAll('#kpis .kpi')[1];
   if (!kpi || window.innerWidth <= 900) { app.style.removeProperty('--rw'); app.style.removeProperty('--rw-open'); return; }
-  const w = Math.round(app.getBoundingClientRect().right - kpi.getBoundingClientRect().left);
+  const pad = parseFloat(getComputedStyle(app).paddingRight) || 0;
+  const w = Math.round(app.getBoundingClientRect().right - pad - kpi.getBoundingClientRect().left);
   app.style.setProperty('--rw-open', w + 'px');
   if (!app.classList.contains('no-right')) app.style.setProperty('--rw', w + 'px'); else app.style.removeProperty('--rw');
   clearTimeout(alignRight.t); alignRight.t = setTimeout(() => { resizeAll(); fitMap && fitMap(); }, 320);
