@@ -1,0 +1,64 @@
+name: AQI 歷史資料回補
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe = 只探測資料集；backfill = 實際回補"
+        type: choice
+        options: [probe, backfill]
+        default: probe
+      since:
+        description: "backfill 用：只補此時間之後的資料（例 2026/12/30 11:00:00）"
+        default: "2026/12/30 11:00:00"
+      sort:
+        description: "backfill 用：排序參數，探測確認有效才填（例 datacreationdate desc）"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aqi-collect   # 跟每小時蒐集共用，避免同時 push 衝突
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 探測資料集
+        if: ${{ inputs.mode == 'probe' }}
+        env:
+          MOENV_API_KEY: ${{ secrets.MOENV_API_KEY }}
+        run: python aqi_backfill.py --probe
+
+      - name: 回補資料
+        if: ${{ inputs.mode == 'backfill' }}
+        env:
+          MOENV_API_KEY: ${{ secrets.MOENV_API_KEY }}
+          SINCE: ${{ inputs.since }}
+          SORT: ${{ inputs.sort }}
+        run: python aqi_backfill.py --since "$SINCE" --sort "$SORT"
+
+      - name: 有新資料就 commit 回 repo
+        if: ${{ inputs.mode == 'backfill' }}
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --staged --quiet; then
+            echo "沒有新增資料，略過 commit。"
+            exit 0
+          fi
+          git commit -m "回補 AQI 歷史資料 $(date '+%Y-%m-%d %H:%M')"
+          git pull --rebase
+          git push
