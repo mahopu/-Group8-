@@ -108,6 +108,23 @@ def probe(key, max_pages=60):
         print("（已達翻頁上限，實際筆數可能更多）")
 
 
+def dedupe_files():
+    """清掉 data/history/ 各月檔裡 (測站, 發布時間) 重複的列，只留第一筆。"""
+    import glob
+    for path in sorted(glob.glob(os.path.join("data", "history", "aqi_history_*.csv"))):
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            rows = list(c.csv.DictReader(f))
+        seen, kept = set(), []
+        for r in rows:
+            k = (r["siteid"] or r["sitename"], r["publishtime"])
+            if k not in seen:
+                seen.add(k)
+                kept.append(r)
+        if len(kept) != len(rows):
+            c.write_csv(path, kept, c.AQI_FIELDS)
+        print(f"  {os.path.basename(path)}：{len(rows)} → {len(kept)} 筆")
+
+
 def backfill(key, since, sort, max_pages):
     since = norm_time(since)
     kept, offset, scanned = [], 0, 0
@@ -142,6 +159,8 @@ def backfill(key, since, sort, max_pages):
         added += n
     pts = sorted({r["publishtime"] for r in cleaned})
     print(f"補入時間範圍 {pts[0]} ～ {pts[-1]}，共 {len(pts)} 個整點；新增 {added} 筆")
+    print("檢查並清除重複資料：")
+    dedupe_files()
 
 
 def main():
