@@ -60,7 +60,12 @@ def fetch(dataset, api_key, page_size=1000):
         url = BASE + dataset + "?" + urllib.parse.urlencode(q)
         for attempt in range(3):
             try:
-                with urllib.request.urlopen(url, timeout=30) as r:
+                req = urllib.request.Request(url, headers={
+                    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                                  "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+                    "Accept": "application/json",
+                })
+                with urllib.request.urlopen(req, timeout=30) as r:
                     payload = json.loads(r.read().decode("utf-8"))
                 break
             except Exception as e:
