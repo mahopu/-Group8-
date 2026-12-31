@@ -1,10 +1,8 @@
 name: AQI 每小時蒐集
 
 on:
-  schedule:
-    # GitHub 的 cron 用 UTC 時間；這裡是「每小時第 25 分」執行
-    # （環境部通常整點過後才發布上一小時資料，避開整點也比較不會塞車）
-    - cron: "25 * * * *"
+  # 已改由 cron-job.org 每小時觸發，這裡不再用 GitHub 自己的 schedule，
+  # 避免同一小時重複請求環境部 API。
   workflow_dispatch:   # 允許在 Actions 頁面手動按「Run workflow」
 
 permissions:
