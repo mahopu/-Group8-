@@ -111,7 +111,12 @@ def append_history(path, rows, fields):
     if os.path.exists(path):
         with open(path, encoding="utf-8-sig") as f:
             seen = {(r["siteid"] or r["sitename"], r["publishtime"]) for r in csv.DictReader(f)}
-    new = [r for r in rows if (r["siteid"] or r["sitename"], r["publishtime"]) not in seen]
+    new = []
+    for r in rows:  # 同一批資料內部若有重複，也只留第一筆
+        k = (r["siteid"] or r["sitename"], r["publishtime"])
+        if k not in seen:
+            seen.add(k)
+            new.append(r)
     exists = os.path.exists(path)
     with open(path, "a", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=fields)
